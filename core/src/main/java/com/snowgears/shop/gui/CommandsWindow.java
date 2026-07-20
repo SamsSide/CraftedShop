@@ -10,11 +10,25 @@ import java.util.UUID;
 
 public class CommandsWindow extends ShopGuiWindow {
 
+    private static final int MENU_SIZE = 27; // 3 rows (up to 7 command icons fit the middle row 10..16)
+    private static final int BACK_SLOT = 18;
+    private static final int CLOSE_SLOT = 26;
+
     public CommandsWindow(UUID player){
         super(player);
         this.title = Shop.getPlugin().getGuiHandler().getTitle(ShopGuiHandler.GuiTitle.COMMANDS);
-        this.page = Bukkit.createInventory(null, INV_SIZE, title);
+        this.page = Bukkit.createInventory(null, MENU_SIZE, title);
         initInvContents();
+    }
+
+    @Override
+    protected int getBackSlot(){
+        return BACK_SLOT;
+    }
+
+    @Override
+    protected int getCloseSlot(){
+        return CLOSE_SLOT;
     }
 
     @Override
@@ -53,5 +67,9 @@ public class CommandsWindow extends ShopGuiWindow {
             ItemStack allowListRemove = Shop.getPlugin().getGuiHandler().getIcon(ShopGuiHandler.GuiIcon.COMMANDS_ITEMLIST_ALLOW_REMOVE, null, null);
             page.setItem(16, allowListRemove);
         }
+
+        //close cross (back is placed by setPrevWindow at slot 18), then grey-glass backdrop
+        placeCloseButton();
+        fillEmptyWithGlass();
     }
 }

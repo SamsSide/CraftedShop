@@ -324,6 +324,7 @@ command:
    list_output_perms: "&7You have built [user amount] out of your [build limit] allotted shops."
    list_output_noperms: "&7You own [user amount] of these shops."
    search: "&b/[plugin] search [keyword] &7- search shops by item or player name"
+   search_chat_prompt: "&7Type your search keyword in chat, or type &fcancel &7to stop."
    trust: "&b/[plugin] trust <player> &7- allow a player to open your shop chests"
    untrust: "&b/[plugin] untrust <player> &7- remove a player from your trusted list"
    trusted: "&b/[plugin] trusted &7- list the players you trust"

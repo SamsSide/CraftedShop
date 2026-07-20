@@ -148,17 +148,14 @@ public class WorldGuardHook {
             RegionQuery query = WorldGuard.getInstance().getPlatform().getRegionContainer().createQuery();
             LocalPlayer localPlayer = wgPlugin.wrapPlayer(player);
 
-            // Check flag system first
-            if (!checkFlags(query, localPlayer, loc, config.createShopFlags)) {
-                return false;
-            }
-
-            // If flag checks pass, check if we need the allow-shop flag
+            // When the allow-shop flag is required it is the SOLE gate for creation: shops may only be
+            // placed in regions where 'allow-shop' is set to ALLOW, regardless of the tier flag checks.
             if (config.requireAllowShopFlag) {
                 return checkAllowShopFlag(query, localPlayer, loc);
             }
-            
-            return true;
+
+            // Legacy behaviour: the four-tier createShop flag checks decide creation.
+            return checkFlags(query, localPlayer, loc, config.createShopFlags);
         }
 
         public static boolean canUseShop(Plugin worldGuardPlugin, Player player, Location loc, WorldGuardConfig config) {

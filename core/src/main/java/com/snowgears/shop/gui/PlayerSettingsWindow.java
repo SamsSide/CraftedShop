@@ -11,11 +11,25 @@ import java.util.UUID;
 
 public class PlayerSettingsWindow extends ShopGuiWindow {
 
+    private static final int MENU_SIZE = 27; // 3 rows
+    private static final int BACK_SLOT = 18;
+    private static final int CLOSE_SLOT = 26;
+
     public PlayerSettingsWindow(UUID player){
         super(player);
         this.title = Shop.getPlugin().getGuiHandler().getTitle(ShopGuiHandler.GuiTitle.SETTINGS);
-        this.page = Bukkit.createInventory(null, INV_SIZE, title);
+        this.page = Bukkit.createInventory(null, MENU_SIZE, title);
         initInvContents();
+    }
+
+    @Override
+    protected int getBackSlot(){
+        return BACK_SLOT;
+    }
+
+    @Override
+    protected int getCloseSlot(){
+        return CLOSE_SLOT;
     }
 
     @Override
@@ -26,17 +40,20 @@ public class PlayerSettingsWindow extends ShopGuiWindow {
 
             ShopGuiHandler.GuiIcon guiIcon = Shop.getPlugin().getGuiHandler().getIconFromOption(p, PlayerSettings.Option.NOTIFICATION_SALE_OWNER);
             ItemStack ownerNotifyIcon = Shop.getPlugin().getGuiHandler().getIcon(guiIcon, p.getUniqueId(), null);
-            page.setItem(10, ownerNotifyIcon);
+            page.setItem(11, ownerNotifyIcon);
 
             guiIcon = Shop.getPlugin().getGuiHandler().getIconFromOption(p, PlayerSettings.Option.NOTIFICATION_SALE_USER);
             ItemStack userNotifyIcon = Shop.getPlugin().getGuiHandler().getIcon(guiIcon, p.getUniqueId(), null);
-            page.setItem(11, userNotifyIcon);
+            page.setItem(13, userNotifyIcon);
 
             guiIcon = Shop.getPlugin().getGuiHandler().getIconFromOption(p, PlayerSettings.Option.NOTIFICATION_STOCK);
             ItemStack stockNotifyIcon = Shop.getPlugin().getGuiHandler().getIcon(guiIcon, p.getUniqueId(), null);
-            page.setItem(12, stockNotifyIcon);
+            page.setItem(15, stockNotifyIcon);
         }
+
+        //close cross (back is placed by setPrevWindow at slot 18), then grey-glass backdrop
+        placeCloseButton();
+        fillEmptyWithGlass();
     }
 
 }
-

@@ -279,13 +279,6 @@
             <version>0.4.4</version>
             <scope>compile</scope>
         </dependency>
-        <!-- AnvilGUI dependency (keyword search input) - shaded and relocated -->
-        <dependency>
-            <groupId>net.wesjd</groupId>
-            <artifactId>anvilgui</artifactId>
-            <version>1.10.10-SNAPSHOT</version>
-            <scope>compile</scope>
-        </dependency>
         <!-- DataFixerUpper & brigadier dependencies (needed for the Display class... for now...) -->
         <dependency>
             <groupId>com.mojang</groupId>
@@ -405,11 +398,6 @@
                                 <relocation>
                                     <pattern>com.tcoded.folialib</pattern>
                                     <shadedPattern>com.snowgears.shop.artifact.folialib</shadedPattern>
-                                </relocation>
-                                <!-- AnvilGUI relocation -->
-                                <relocation>
-                                    <pattern>net.wesjd.anvilgui</pattern>
-                                    <shadedPattern>com.snowgears.shop.artifact.anvilgui</shadedPattern>
                                 </relocation>
                             </relocations>
                         </configuration>

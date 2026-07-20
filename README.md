@@ -68,6 +68,14 @@ The old creative-inventory item-pick search has been replaced with a text search
 - **MySQL/MariaDB support has been removed.** `logging.type` now accepts only `OFF` and `FILE` (local H2 database, the default). Old configs that still say `MYSQL`/`MARIADB` automatically fall back to `FILE` with a console warning.
 - New `logging.retentionDays` config key (default **90**, `0` = keep forever): transaction log rows older than the cutoff are purged automatically once every 24 hours (asynchronously).
 
+### GUI Revamp & ItemsAdder Support
+The Java-driven shop menus have been restyled to a deluxe look, all editable through `guiConfig.yml` / `config.yml`:
+- **Grey-glass framing:** browse menus (all shops, player shops, search results) now show a grey stained-glass outer frame with shops filling the inner 28 slots per page; the compact static menus (Home/Settings/Commands) sit on a full grey-glass backdrop.
+- **Small-caps styling:** menu titles and icon display-names render in small-caps unicode (e.g. `sʜᴏᴘ ᴍᴇɴᴜ`). Lore stays normal readable text, and all dynamic `[token]` placeholders are unchanged.
+- **Close & back buttons:** every menu has a close (✕) button; every sub-menu also has a back button. Page arrows are at the bottom of browse menus (previous / next).
+- **Click sounds:** clicking an interactive icon plays a configurable sound. Filler glass and empty slots are inert (no sound, no interaction).
+- **ItemsAdder soft-dependency:** an icon's `type:` may be **either** a vanilla `Material` name **or** an ItemsAdder namespaced id (contains a `:`, e.g. `_iainternal:icon_search`). Each such icon may also set a `fallback:` vanilla `Material`. When ItemsAdder is not installed (or an id can't be resolved), the icon renders from `fallback:` instead — the plugin runs fully without ItemsAdder. If neither resolves, a `BARRIER` is shown and a single warning is logged. The five nav icons (back, previous/next page, search, close) default to ItemsAdder ids with vanilla fallbacks. `/shop reload` re-resolves ItemsAdder ids and rebuilds the icon cache without a restart.
+
 ### New Permissions
 | Permission | Description | Default |
 |---|---|---|
@@ -81,6 +89,10 @@ The old creative-inventory item-pick search has been replaced with a text search
 | `trustLimit` | `config.yml` | Max players on a trusted list (`0` = unlimited) | `10` |
 | `logging.retentionDays` | `config.yml` | Days of transaction history to keep (`0` = forever) | `90` |
 | `titles.search`, `icons.search.input`, `icons.search.no_results` | `guiConfig.yml` | Anvil search title, input placeholder item, and empty-results icon | — |
+| `icons.menubar.close` | `guiConfig.yml` | Close (✕) button icon (`type:` + `fallback:` + small-caps name) | `_iainternal:icon_cancel` / `BARRIER` |
+| `icons.menubar.filler` | `guiConfig.yml` | Grey border/backdrop glass icon | `GRAY_STAINED_GLASS_PANE` |
+| per-icon `fallback:` | `guiConfig.yml` | Optional vanilla `Material` used when an ItemsAdder `type:` id can't be resolved | — |
+| `gui.click-sound.enabled/sound/volume/pitch` | `config.yml` | Menu click sound (Bukkit `Sound` name); set `enabled: false` to disable | `true` / `UI_BUTTON_CLICK` / `0.6` / `1.4` |
 | `trust.*`, `history.*`, `command.search/trust/untrust/trusted` | `chatConfig.yml` | All user-facing strings for the new features | — |
 
 ## Developer Resources

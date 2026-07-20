@@ -346,56 +346,76 @@ public class ShopHandler {
     }
 
     /**
-     * Finds shops matching a search keyword with a case-insensitive substring match against:
-     * the sold item's custom display name (colour-stripped), the sold item's localised/material
-     * name, or the shop owner's name. Runs over the loaded shops in memory.
+     * Finds shops matching a search keyword. The keyword is split into whitespace-separated tokens and a
+     * shop matches only when EVERY token appears (case-insensitive substring) somewhere in the shop's
+     * searchable text: the sold item's custom display name (colour-stripped), its localised/material name,
+     * or the shop owner's name. This lets partial multi-word queries like "golden carrot" (in any order)
+     * match while a single token like "golden" still returns every golden item. Runs over the loaded
+     * shops in memory.
      */
     public List<AbstractShop> getShopsByKeyword(String keyword){
         List<AbstractShop> shops = new ArrayList<>();
         if(keyword == null || keyword.trim().isEmpty())
             return shops;
 
-        String lowerKeyword = keyword.trim().toLowerCase();
+        String[] tokens = keyword.trim().toLowerCase().split("\\s+");
         ItemNameUtil itemNameUtil = plugin.getItemNameUtil();
 
         for(AbstractShop shop : allShops.values()){
-            ItemStack soldItem = shop.getItemStack();
-            if(soldItem != null){
-                //custom display name (colour-stripped), if the item has one
-                ItemMeta meta = soldItem.getItemMeta();
-                if(meta != null && meta.getDisplayName() != null && !meta.getDisplayName().isEmpty()){
-                    String displayName = ChatColor.stripColor(meta.getDisplayName());
-                    if(displayName != null && displayName.toLowerCase().contains(lowerKeyword)){
-                        shops.add(shop);
-                        continue;
-                    }
-                }
-
-                //localised/material name (e.g. "diamond sword" matches DIAMOND_SWORD)
-                try {
-                    String localisedName = ChatColor.stripColor(itemNameUtil.getName(soldItem).toPlainText());
-                    if(localisedName != null && localisedName.toLowerCase().contains(lowerKeyword)){
-                        shops.add(shop);
-                        continue;
-                    }
-                } catch (Error | Exception e) {
-                    //translation lookup unavailable (e.g. in tests) - the raw material name below still matches
-                }
-                //fall back to the raw material name so keywords work even if the localised name differs
-                String materialName = soldItem.getType().name().replace("_", " ").toLowerCase();
-                if(materialName.contains(lowerKeyword)){
-                    shops.add(shop);
-                    continue;
-                }
-            }
-
-            //shop owner's name
-            String ownerName = shop.getOwnerName();
-            if(ownerName != null && ownerName.toLowerCase().contains(lowerKeyword)){
+            String searchable = buildSearchableText(shop, itemNameUtil);
+            if(matchesAllTokens(searchable, tokens))
                 shops.add(shop);
-            }
         }
         return shops;
+    }
+
+    /**
+     * Builds the lowercase, colour-stripped text a shop can be searched against: the sold item's custom
+     * display name, its localised name, its raw material name, and the owner's name.
+     */
+    private String buildSearchableText(AbstractShop shop, ItemNameUtil itemNameUtil){
+        StringBuilder sb = new StringBuilder();
+
+        ItemStack soldItem = shop.getItemStack();
+        if(soldItem != null){
+            //custom display name (colour-stripped), if the item has one
+            ItemMeta meta = soldItem.getItemMeta();
+            if(meta != null && meta.getDisplayName() != null && !meta.getDisplayName().isEmpty()){
+                String displayName = ChatColor.stripColor(meta.getDisplayName());
+                if(displayName != null)
+                    sb.append(displayName).append(' ');
+            }
+
+            //localised/material name (e.g. "diamond sword" matches DIAMOND_SWORD)
+            try {
+                String localisedName = ChatColor.stripColor(itemNameUtil.getName(soldItem).toPlainText());
+                if(localisedName != null)
+                    sb.append(localisedName).append(' ');
+            } catch (Error | Exception e) {
+                //translation lookup unavailable (e.g. in tests) - the raw material name below still matches
+            }
+
+            //always include the raw material name so keywords work even if the localised name differs
+            sb.append(soldItem.getType().name().replace("_", " ")).append(' ');
+        }
+
+        //shop owner's name
+        String ownerName = shop.getOwnerName();
+        if(ownerName != null)
+            sb.append(ownerName);
+
+        return sb.toString().toLowerCase();
+    }
+
+    /** Returns true only when every token is a substring of the searchable text. */
+    private boolean matchesAllTokens(String searchable, String[] tokens){
+        for(String token : tokens){
+            if(token.isEmpty())
+                continue;
+            if(!searchable.contains(token))
+                return false;
+        }
+        return true;
     }
 
     // Note: this is resource intensive on large servers, maybe refactor at some point

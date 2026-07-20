@@ -2,18 +2,21 @@ package com.snowgears.shop.handler;
 
 import com.snowgears.shop.Shop;
 import com.snowgears.shop.gui.*;
+import com.snowgears.shop.hook.ItemsAdderHook;
 import com.snowgears.shop.shop.AbstractShop;
 import com.snowgears.shop.util.ConfigUpdater;
 import com.snowgears.shop.util.PlayerSettings;
 import com.snowgears.shop.util.ShopMessage;
 import com.snowgears.shop.util.UtilMethods;
 import net.md_5.bungee.api.ChatColor;
-import net.wesjd.anvilgui.AnvilGUI;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Material;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.MenuType;
+import org.bukkit.inventory.view.AnvilView;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.SkullMeta;
 import org.bukkit.persistence.PersistentDataContainer;
@@ -22,13 +25,12 @@ import org.bukkit.persistence.PersistentDataType;
 import java.io.File;
 import java.io.IOException;
 import java.util.*;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
 public class ShopGuiHandler {
 
     public enum GuiIcon {
-        MENUBAR_BACK, HOME_SEARCH, MENUBAR_LAST_PAGE, MENUBAR_NEXT_PAGE,
+        MENUBAR_BACK, MENUBAR_CLOSE, MENUBAR_FILLER, HOME_SEARCH, MENUBAR_LAST_PAGE, MENUBAR_NEXT_PAGE,
         MENUBAR_SORT_PRICE_LOW, MENUBAR_SORT_PRICE_HIGH, MENUBAR_SORT_NAME_LOW, MENUBAR_SORT_NAME_HIGH,
         MENUBAR_FILTER_TYPE_ALL, MENUBAR_FILTER_TYPE_SELL, MENUBAR_FILTER_TYPE_BUY, MENUBAR_FILTER_TYPE_BARTER, MENUBAR_FILTER_TYPE_GAMBLE,
         MENUBAR_FILTER_STOCK_ALL, MENUBAR_FILTER_STOCK_IN, MENUBAR_FILTER_STOCK_OUT,
@@ -203,6 +205,9 @@ public class ShopGuiHandler {
     public boolean canUseSearch(Player player){
         if(player == null)
             return false;
+        //master toggle for the whole keyword-search feature (anvil GUI, search icon and /shop search)
+        if(!plugin.allowAnvilSearch())
+            return false;
         return !plugin.usePerms() || player.hasPermission("shop.search");
     }
 
@@ -224,69 +229,47 @@ public class ShopGuiHandler {
         String title = getTitle(GuiTitle.SEARCH);
         if(title == null)
             title = "Search Shops";
+        final String titleText = title;
 
         ItemStack inputIcon = getIcon(GuiIcon.SEARCH_INPUT, null, null);
         if(inputIcon == null)
             inputIcon = new ItemStack(Material.PAPER);
         else
             inputIcon = inputIcon.clone();
+        final ItemStack finalInputIcon = inputIcon;
 
-        String placeholder = "keyword...";
-        if(inputIcon.getItemMeta() != null && inputIcon.getItemMeta().getDisplayName() != null && !inputIcon.getItemMeta().getDisplayName().isEmpty())
-            placeholder = ChatColor.stripColor(inputIcon.getItemMeta().getDisplayName());
-        final String placeholderText = placeholder;
+        //this may be called from inside an InventoryClickEvent, so open the anvil on the next tick
+        plugin.getFoliaLib().getScheduler().runAtEntity(player, task -> {
+            if (!player.isOnline()) return;
+            try {
+                //Paper's native anvil menu - no NMS, no version wrappers, so it survives server updates
+                AnvilView view = MenuType.ANVIL.builder()
+                        .title(LegacyComponentSerializer.legacySection().deserialize(titleText))
+                        .build(player);
+                view.getTopInventory().setItem(0, finalInputIcon);
+                plugin.getAnvilSearchListener().beginSession(player, returnWindow);
+                player.openInventory(view);
+            } catch (Error | Exception e) {
+                //native anvil unavailable (unexpected server implementation) - fall back to a chat prompt
+                plugin.getAnvilSearchListener().clearSession(player.getUniqueId());
+                plugin.getLogger().warning("Unable to open the anvil search GUI, falling back to chat input: " + e.getMessage());
+                openChatSearchPrompt(player, returnWindow);
+            }
+        });
+    }
 
-        //tracks whether the anvil was closed by a confirmed search (so onClose does not reopen the old window)
-        final AtomicBoolean searchConfirmed = new AtomicBoolean(false);
-
-        try {
-            AnvilGUI.Builder builder = new AnvilGUI.Builder()
-                    .plugin(plugin)
-                    .title(title)
-                    .itemLeft(inputIcon)
-                    .text(placeholderText)
-                    .onClick((slot, stateSnapshot) -> {
-                        if (slot != AnvilGUI.Slot.OUTPUT) {
-                            return Collections.emptyList();
-                        }
-                        String keyword = cleanSearchKeyword(stateSnapshot.getText());
-                        if (keyword.isEmpty()) {
-                            //empty or whitespace-only input: keep the anvil open with the placeholder, no error spam
-                            return Collections.singletonList(AnvilGUI.ResponseAction.replaceInputText(placeholderText));
-                        }
-                        searchConfirmed.set(true);
-                        return Arrays.asList(
-                                AnvilGUI.ResponseAction.close(),
-                                AnvilGUI.ResponseAction.run(() ->
-                                        plugin.getFoliaLib().getScheduler().runAtEntity(player, task ->
-                                                openSearchResults(player, keyword, returnWindow)))
-                        );
-                    })
-                    .onClose(stateSnapshot -> {
-                        //closed without confirming a search: return to the window the player came from
-                        if (!searchConfirmed.get() && returnWindow != null) {
-                            plugin.getFoliaLib().getScheduler().runAtEntity(player, task -> {
-                                if (player.isOnline()) {
-                                    setWindow(player, returnWindow);
-                                }
-                            });
-                        }
-                    });
-
-            //this may be called from inside an InventoryClickEvent, so open the anvil on the next tick
-            plugin.getFoliaLib().getScheduler().runAtEntity(player, task -> {
-                if (!player.isOnline()) return;
-                try {
-                    builder.open(player);
-                } catch (Error | Exception e) {
-                    plugin.getLogger().warning("Unable to open the anvil search GUI: " + e.getMessage());
-                }
-            });
-        } catch (Error | Exception e) {
-            //AnvilGUI could not open (e.g. unsupported server implementation) - fail gracefully
-            plugin.getLogger().warning("Unable to open the anvil search GUI: " + e.getMessage());
-            plugin.getLogger().debug("Anvil search open failure", e instanceof Exception ? (Exception) e : new Exception(e));
+    /**
+     * Fallback keyword input: prompts the player to type their search in chat.
+     * Used only when the native anvil menu cannot be opened.
+     */
+    public void openChatSearchPrompt(Player player, ShopGuiWindow returnWindow){
+        if(!canUseSearch(player)){
+            ShopMessage.sendMessage("command", "not_authorized", player, null);
+            return;
         }
+        closeWindow(player);
+        plugin.getAnvilSearchListener().beginChatPrompt(player, returnWindow);
+        ShopMessage.sendMessage("command", "search_chat_prompt", player, null);
     }
 
     /**
@@ -358,7 +341,48 @@ public class ShopGuiHandler {
         return "Window";
     }
 
+    /**
+     * Builds the base ItemStack for an icon whose {@code type} may be a vanilla {@link Material} name OR an
+     * ItemsAdder namespaced id (contains {@code ':'}). Falls back to the optional {@code fallback} vanilla
+     * material when ItemsAdder is absent or the id cannot be resolved, and to {@link Material#BARRIER}
+     * (with a single warning) when nothing resolves.
+     */
+    private ItemStack resolveBaseIcon(String type, String fallback, String context){
+        //ItemsAdder ids look like "namespace:id"; vanilla material names never contain ':'
+        if(type.contains(":")){
+            ItemStack iaItem = ItemsAdderHook.getCustomItem(type);
+            if(iaItem != null)
+                return iaItem;
+            return fallbackIcon(fallback, type, context);
+        }
+        Material vanilla = safeMaterial(type);
+        if(vanilla != null)
+            return new ItemStack(vanilla);
+        return fallbackIcon(fallback, type, context);
+    }
+
+    private ItemStack fallbackIcon(String fallback, String type, String context){
+        Material fallbackMat = safeMaterial(fallback);
+        if(fallbackMat != null)
+            return new ItemStack(fallbackMat);
+        plugin.getLogger().warning("GUI icon '" + context + "' type '" + type
+                + "' could not be resolved and no valid 'fallback' material is set; using BARRIER.");
+        return new ItemStack(Material.BARRIER);
+    }
+
+    private static Material safeMaterial(String name){
+        if(name == null)
+            return null;
+        try {
+            return Material.valueOf(name.toUpperCase());
+        } catch (IllegalArgumentException e){
+            return null;
+        }
+    }
+
     public void loadIconsAndTitles(){
+        //reset the ItemsAdder reflection cache so a reload re-resolves custom ids from scratch
+        ItemsAdderHook.resetCache();
         File configFile = new File(plugin.getDataFolder(), "guiConfig.yml");
         if (!configFile.exists()) {
             configFile.getParentFile().mkdirs();
@@ -394,6 +418,7 @@ public class ShopGuiHandler {
             String childKey = iconString.substring(iconString.indexOf('_')+1);
 
             String type = config.getString("icons."+parentKey+"."+childKey+".type");
+            String fallback = config.getString("icons."+parentKey+"."+childKey+".fallback");
             String name = config.getString("icons."+parentKey+"."+childKey+".name");
 
             if(name != null && translateColors)
@@ -412,7 +437,7 @@ public class ShopGuiHandler {
 
             ItemStack icon = null;
             if(type != null) {
-                icon = new ItemStack(Material.valueOf(type.toUpperCase()));
+                icon = resolveBaseIcon(type, fallback, parentKey + "." + childKey);
             }
             else if(childKey.equals("set_gamble")){
                 icon = plugin.getGambleDisplayItem().clone();

@@ -90,9 +90,10 @@ public class ShopCreationUtil {
         }
 
         //do a check for the Towny region (optional hook)
+        //AND with the WorldGuard result so neither hook can silently override the other's denial
         try {
             if(plugin.hookTowny()) {
-                canCreateShopInRegion = TownyHook.canCreateShop(player, chest.getLocation());
+                canCreateShopInRegion = canCreateShopInRegion && TownyHook.canCreateShop(player, chest.getLocation());
             }
         } catch (NoClassDefFoundError e) {
             //tried to hook towny but it was not registered

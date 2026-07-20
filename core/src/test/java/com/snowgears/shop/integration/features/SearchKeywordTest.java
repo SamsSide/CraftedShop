@@ -87,6 +87,33 @@ public class SearchKeywordTest extends BaseMockBukkitTest {
     }
 
     @Test
+    void keywordSearch_multiToken_matchesRegardlessOfOrder() {
+        ServerMock server = getServer();
+        Shop plugin = getPlugin();
+        World world = server.addSimpleWorld("world");
+        PlayerMock player = server.addPlayer();
+
+        AbstractShop carrotShop = ShopCreationChestTest.createShop(
+                server, plugin, player, world, new Location(world, 40, 65, 40),
+                new ItemStack(Material.GOLDEN_CARROT), "sell", 1, "1");
+        assertNotNull(carrotShop);
+
+        //single partial token returns the golden item
+        assertTrue(plugin.getShopHandler().getShopsByKeyword("golden").contains(carrotShop),
+                "a single token should match all items containing it");
+
+        //every token must appear, but order should not matter
+        assertTrue(plugin.getShopHandler().getShopsByKeyword("golden carrot").contains(carrotShop),
+                "all tokens present should match");
+        assertTrue(plugin.getShopHandler().getShopsByKeyword("carrot golden").contains(carrotShop),
+                "token order should not matter");
+
+        //a token that is absent must exclude the shop
+        assertFalse(plugin.getShopHandler().getShopsByKeyword("golden diamond").contains(carrotShop),
+                "a query with an unmatched token should not match");
+    }
+
+    @Test
     void cleanSearchKeyword_normalizesInput() {
         assertEquals("", ShopGuiHandler.cleanSearchKeyword(null));
         assertEquals("", ShopGuiHandler.cleanSearchKeyword("   "));

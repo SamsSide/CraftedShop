@@ -42,11 +42,13 @@ public class ListSearchResultsWindow extends ShopGuiWindow {
             if(noResultsIcon != null){
                 this.addIcon(noResultsIcon);
             }
-            page.setItem(53, null);
+            this.hasNextPage = false;
+            renderPageArrows();
+            frameBorderWithGlass();
             return;
         }
 
-        int startIndex = pageIndex * 36; //36 items is a full page in the inventory
+        int startIndex = pageIndex * BROWSE_PAGE_SIZE; //28 shops fill one page (the inner grid)
         ItemStack icon;
         boolean added = true;
 
@@ -60,11 +62,13 @@ public class ListSearchResultsWindow extends ShopGuiWindow {
             }
         }
 
-        if(added){
-            page.setItem(53, null);
-        }
-        else{
-            page.setItem(53, this.getNextPageIcon());
-        }
+        this.hasNextPage = !added;
+        renderPageArrows();
+        frameBorderWithGlass();
+    }
+
+    @Override
+    public boolean isPaged(){
+        return true;
     }
 }

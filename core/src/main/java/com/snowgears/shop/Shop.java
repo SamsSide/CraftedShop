@@ -2,6 +2,7 @@ package com.snowgears.shop;
 
 import com.snowgears.shop.display.DisplayTagOption;
 import com.snowgears.shop.display.DisplayType;
+import com.snowgears.shop.gui.AnvilSearchListener;
 import com.snowgears.shop.gui.ShopGUIListener;
 import com.snowgears.shop.handler.*;
 import com.snowgears.shop.hook.*;
@@ -49,6 +50,7 @@ public class Shop extends JavaPlugin {
     private MiscListener miscListener;
     private CreativeSelectionListener creativeSelectionListener;
     private ShopGUIListener guiListener;
+    private AnvilSearchListener anvilSearchListener;
     private Boolean worldGuardExists = false;
     private LWCHookListener lwcHookListener;
     private DynmapHookListener dynmapHookListener;
@@ -91,6 +93,7 @@ public class Shop extends JavaPlugin {
     private boolean checkItemDurability;
     private boolean ignoreItemRepairCost;
     private boolean allowCreativeSelection;
+    private boolean allowAnvilSearch;
     private boolean forceDisplayToNoneIfBlocked;
     private int displayLightLevel;
     private boolean setGlowingItemFrame;
@@ -102,6 +105,7 @@ public class Shop extends JavaPlugin {
     private int hoursOfflineToRemoveShops;
     private boolean playSounds;
     private boolean playEffects;
+    private com.snowgears.shop.util.GuiClickSound guiClickSound;
     private boolean allowCreateMethodSign;
     private boolean allowCreateMethodChest;
     private ItemStack gambleDisplayItem;
@@ -295,6 +299,7 @@ public class Shop extends JavaPlugin {
         creativeSelectionListener = new CreativeSelectionListener(this);
         displayListener = new DisplayListener(this);
         guiListener = new ShopGUIListener(this);
+        anvilSearchListener = new AnvilSearchListener(this);
 
         try {
             displayType = DisplayType.valueOf(config.getString("displayType"));
@@ -366,12 +371,14 @@ public class Shop extends JavaPlugin {
         checkItemDurability = config.getBoolean("checkItemDurability");
         ignoreItemRepairCost = config.getBoolean("ignoreItemRepairCost");
         allowCreativeSelection = config.getBoolean("allowCreativeSelection");
+        allowAnvilSearch = config.getBoolean("allowAnvilSearch", true);
         forceDisplayToNoneIfBlocked = config.getBoolean("forceDisplayToNoneIfBlocked");
         displayLightLevel = config.getInt("displayLightLevel");
         setGlowingItemFrame = config.getBoolean("setGlowingItemFrame");
         hoursOfflineToRemoveShops = config.getInt("deletePlayerShopsAfterXHoursOffline");
         playSounds = config.getBoolean("playSounds");
         playEffects = config.getBoolean("playEffects");
+        guiClickSound = com.snowgears.shop.util.GuiClickSound.fromConfig(config.getConfigurationSection("gui.click-sound"), this.getLogger());
         setGlowingSignText = config.getBoolean("setGlowingSignText");
         priceSuffixes = new TreeMap<>();
         for(String suffixKey : config.getConfigurationSection("priceSuffixes").getKeys(false)){
@@ -527,6 +534,7 @@ public class Shop extends JavaPlugin {
         getServer().getPluginManager().registerEvents(miscListener, this);
         getServer().getPluginManager().registerEvents(creativeSelectionListener, this);
         getServer().getPluginManager().registerEvents(guiListener, this);
+        getServer().getPluginManager().registerEvents(anvilSearchListener, this);
 
         //only define different listener hooks if the plugins are present on the server
         if (getServer().getPluginManager().getPlugin("WorldGuard") != null) {
@@ -837,6 +845,7 @@ public class Shop extends JavaPlugin {
         HandlerList.unregisterAll(miscListener);
         HandlerList.unregisterAll(creativeSelectionListener);
         HandlerList.unregisterAll(guiListener);
+        HandlerList.unregisterAll(anvilSearchListener);
         if(lwcHookListener != null){
             HandlerList.unregisterAll(lwcHookListener);
         }
@@ -897,6 +906,10 @@ public class Shop extends JavaPlugin {
 
     public CreativeSelectionListener getCreativeSelectionListener() {
         return creativeSelectionListener;
+    }
+
+    public AnvilSearchListener getAnvilSearchListener() {
+        return anvilSearchListener;
     }
 
     public BluemapHookListener getBluemapHookListener() {
@@ -973,6 +986,10 @@ public class Shop extends JavaPlugin {
         return allowCreativeSelection;
     }
 
+    public boolean allowAnvilSearch(){
+        return allowAnvilSearch;
+    }
+
     public boolean forceDisplayToNoneIfBlocked() {
         return forceDisplayToNoneIfBlocked;
     }
@@ -991,6 +1008,10 @@ public class Shop extends JavaPlugin {
 
     public boolean playSounds(){
         return playSounds;
+    }
+
+    public com.snowgears.shop.util.GuiClickSound getGuiClickSound(){
+        return guiClickSound;
     }
 
     public boolean playEffects(){

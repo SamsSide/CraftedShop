@@ -182,6 +182,10 @@ displayFloatingCreateText: true
 # This is triggered when the player right clicks a chest with an empty hand #
 allowCreativeSelection: true
 
+# Master toggle for the keyword-search feature (the anvil search GUI, the search icon and /shop search) #
+# This is independent of allowCreativeSelection above. Set to false to disable searching entirely. #
+allowAnvilSearch: true
+
 # If this is set to true, shops will require you to be sneaking (holding 'shift') to destroy them
 destroyShopRequiresSneak: false
 
@@ -189,6 +193,18 @@ destroyShopRequiresSneak: false
 # These will need to be set to false if your server is running anything less than Minecraft 1.9 #
 playSounds: true
 playEffects: true
+
+# Sound played when a player clicks an interactive icon in a Shop GUI menu (nav buttons, filters, toggles,
+# home icons, command icons, close/page arrows). No sound is played for clicks on filler glass or empty slots. #
+gui:
+   click-sound:
+      # Set to false to disable the menu click sound entirely #
+      enabled: true
+      # A Bukkit Sound name (https://jd.papermc.io/paper/1.21/org/bukkit/Sound.html) #
+      sound: "UI_BUTTON_CLICK"
+      # Volume (0.0 - 1.0+) and pitch (0.5 - 2.0) of the click sound #
+      volume: 0.6
+      pitch: 1.4
 
 # If this is set to true, LEFT side of combo shop signs will BUY items and RIGHT side will SELL items #
 # If this is set to false, LEFT side of combo shop signs will SELL items and RIGHT side will BUY items #
@@ -290,7 +306,9 @@ worldGuard:
    enabled: true
    # Require the 'allow-shop' flag to be set to 'allow' in WorldGuard regions before shops can be created
    # Replaces the old 'hookWorldGuard' setting with clearer naming
-   requireAllowShopFlag: false
+   # When true, the 'allow-shop' flag is the SOLE gate for shop creation: shops can only be placed where
+   # 'allow-shop' is set to 'allow'. Anywhere else placement is blocked with a chat message.
+   requireAllowShopFlag: true
    
    # Shop Creation Flag Logic - Four-tier hierarchy for maximum flexibility
    createShopFlagChecks:

@@ -24,15 +24,22 @@
 # &f : WHITE
 # &e : YELLOW
 # Note: If you want to disable an icon completely, set the "type" to "AIR" and it will not appear. Be careful, you could get unexpected results!
+#
+# ICON "type": an icon's "type" may be EITHER a vanilla Material name (e.g. "BARRIER", "COMPASS") OR an
+#              ItemsAdder namespaced id (contains a ':', e.g. "_iainternal:icon_search"). ItemsAdder ids are
+#              only resolved when the ItemsAdder plugin is installed.
+# ICON "fallback": optional. A vanilla Material name used when the "type" is an ItemsAdder id that cannot be
+#                  resolved (ItemsAdder not installed, or unknown id). The plugin runs fully without ItemsAdder,
+#                  rendering the "fallback" material instead. If neither resolves, a BARRIER is shown.
 
 titles:
-   home: "Shop Menu"
-   list_players: "Shops By Player"
-   list_shops: "Shops"
-   settings: "Your Settings"
-   list_search_results: "Search Results"
-   commands: "Commands"
-   search: "Search Shops"
+   home: "sʜᴏᴘ ᴍᴇɴᴜ"
+   list_players: "sʜᴏᴘs ʙʏ ᴘʟᴀʏᴇʀ"
+   list_shops: "sʜᴏᴘs"
+   settings: "ʏᴏᴜʀ sᴇᴛᴛɪɴɢs"
+   list_search_results: "sᴇᴀʀᴄʜ ʀᴇsᴜʟᴛs"
+   commands: "ᴄᴏᴍᴍᴀɴᴅs"
+   search: "sᴇᴀʀᴄʜ sʜᴏᴘs"
 
 icons:
    all:
@@ -47,226 +54,240 @@ icons:
          lore:
             - "&7Shops: &b[user amount]"
       admin_icon:
-         name: "&dAdmin"
+         name: "&dᴀᴅᴍɪɴ"
          type: "CHEST"
          lore:
             - "&7Shops: &b[user amount]"
    menubar:
       back:
-         type: "BARRIER"
-         name: "Back"
+         type: "_iainternal:icon_back_orange"
+         fallback: "BARRIER"
+         name: "&6ʙᴀᴄᴋ"
          lore:
             - "&7Go back to previous window."
+      close:
+         type: "_iainternal:icon_cancel"
+         fallback: "BARRIER"
+         name: "&cᴄʟᴏsᴇ"
+         lore:
+            - "&7Close this menu."
+      filler:
+         type: "GRAY_STAINED_GLASS_PANE"
+         name: " "
       search:
-         type: "COMPASS"
-         name: "Search"
+         type: "_iainternal:icon_search"
+         fallback: "COMPASS"
+         name: "sᴇᴀʀᴄʜ"
          lore:
             - "&7Search for a specific player or item."
       last_page:
-         type: "RED_STAINED_GLASS_PANE"
-         name: "Previous Page"
+         type: "_iainternal:icon_left_blue"
+         fallback: "ARROW"
+         name: "ᴘʀᴇᴠɪᴏᴜs ᴘᴀɢᴇ"
          lore:
             - "&7Go back."
       next_page:
-         type: "RED_STAINED_GLASS_PANE"
-         name: "Next Page"
+         type: "_iainternal:icon_right_blue"
+         fallback: "ARROW"
+         name: "ɴᴇxᴛ ᴘᴀɢᴇ"
          lore:
             - "&7Go forward."
       sort_price_low:
          type: "EMERALD"
-         name: "&l&6Sort"
+         name: "&l&6sᴏʀᴛ"
          lore:
             - "&7Ordered by price - low to high."
       sort_price_high:
          type: "DIAMOND"
-         name: "&l&6Sort"
+         name: "&l&6sᴏʀᴛ"
          lore:
             - "&7Ordered by price - high to low."
       sort_name_low:
          type: "BOOK"
-         name: "&l&6Sort"
+         name: "&l&6sᴏʀᴛ"
          lore:
             - "&7Ordered by item name - A-Z."
       sort_name_high:
          type: "WRITABLE_BOOK"
-         name: "&l&6Sort"
+         name: "&l&6sᴏʀᴛ"
          lore:
             - "&7Ordered by item name - Z-A."
       filter_type_all:
          type: "WHITE_DYE"
-         name: "&l&6Filter shop type"
+         name: "&l&6ꜰɪʟᴛᴇʀ sʜᴏᴘ ᴛʏᴘᴇ"
          lore:
             - "&7All shop types"
       filter_type_sell:
          type: "GREEN_DYE"
-         name: "&l&6Filter shop type"
+         name: "&l&6ꜰɪʟᴛᴇʀ sʜᴏᴘ ᴛʏᴘᴇ"
          lore:
             - "&7Sell shops"
       filter_type_buy:
          type: "RED_DYE"
-         name: "&l&6Filter shop type"
+         name: "&l&6ꜰɪʟᴛᴇʀ sʜᴏᴘ ᴛʏᴘᴇ"
          lore:
             - "&7Buy shops"
       filter_type_barter:
          type: "BLUE_DYE"
-         name: "&l&6Filter shop type"
+         name: "&l&6ꜰɪʟᴛᴇʀ sʜᴏᴘ ᴛʏᴘᴇ"
          lore:
             - "&7Barter shops"
       filter_type_gamble:
          type: "ORANGE_DYE"
-         name: "&l&6Filter shop type"
+         name: "&l&6ꜰɪʟᴛᴇʀ sʜᴏᴘ ᴛʏᴘᴇ"
          lore:
             - "&7Gamble shops"
       filter_stock_all:
          type: "WHITE_STAINED_GLASS"
-         name: "&l&6Filter by stock"
+         name: "&l&6ꜰɪʟᴛᴇʀ ʙʏ sᴛᴏᴄᴋ"
          lore:
             - "&7All shops"
       filter_stock_in:
          type: "LIME_STAINED_GLASS"
-         name: "&l&6Filter by stock"
+         name: "&l&6ꜰɪʟᴛᴇʀ ʙʏ sᴛᴏᴄᴋ"
          lore:
             - "&7Shops in stock"
       filter_stock_out:
          type: "RED_STAINED_GLASS"
-         name: "&l&6Filter by stock"
+         name: "&l&6ꜰɪʟᴛᴇʀ ʙʏ sᴛᴏᴄᴋ"
          lore:
             - "&7Shops out of stock"
 
    home:
       list_all_shops:
          type: "CHEST"
-         name: "All Shops"
+         name: "ᴀʟʟ sʜᴏᴘs"
          lore:
             - "&7List all shops"
             - "&7on the server."
       list_players:
          type: "PLAYER_HEAD"
-         name: "Player Shops"
+         name: "ᴘʟᴀʏᴇʀ sʜᴏᴘs"
          lore:
             - "&7List all players"
             - "&7with shops on the server."
       search:
-         type: "COMPASS"
-         name: "Search"
+         type: "_iainternal:icon_search"
+         fallback: "COMPASS"
+         name: "sᴇᴀʀᴄʜ"
          lore:
             - "&7Find a shop by an item"
       settings:
          type: "GOLDEN_AXE"
-         name: "Settings"
+         name: "sᴇᴛᴛɪɴɢs"
          lore:
             - "&7Change your shop"
             - "&7notification settings."
       commands:
          type: "ENCHANTING_TABLE"
-         name: "Commands"
+         name: "ᴄᴏᴍᴍᴀɴᴅs"
          lore:
             - "&7Run commands available to operators."
    settings:
       notify_owner_on:
          type: "LIME_WOOL"
-         name: "Sales Notifications (owner)"
+         name: "sᴀʟᴇs ɴᴏᴛɪꜰɪᴄᴀᴛɪᴏɴs (ᴏᴡɴᴇʀ)"
          lore:
             - "&7You will be notified"
             - "&7when players purchase from your shops."
       notify_owner_off:
          type: "RED_WOOL"
-         name: "Sales Notifications (owner)"
+         name: "sᴀʟᴇs ɴᴏᴛɪꜰɪᴄᴀᴛɪᴏɴs (ᴏᴡɴᴇʀ)"
          lore:
             - "&7You will not be notified"
             - "&7when players purchase from your shops."
       notify_user_on:
          type: "LIME_WOOL"
-         name: "Sales Notifications (user)"
+         name: "sᴀʟᴇs ɴᴏᴛɪꜰɪᴄᴀᴛɪᴏɴs (ᴜsᴇʀ)"
          lore:
             - "&7You will be notified"
             - "&7when you make purchases from shops."
       notify_user_off:
          type: "RED_WOOL"
-         name: "Sales Notifications (user)"
+         name: "sᴀʟᴇs ɴᴏᴛɪꜰɪᴄᴀᴛɪᴏɴs (ᴜsᴇʀ)"
          lore:
             - "&7You will not be notified"
             - "&7when you make purchases from shops."
       notify_stock_on:
          type: "LIME_WOOL"
-         name: "Stock Notifications (owner)"
+         name: "sᴛᴏᴄᴋ ɴᴏᴛɪꜰɪᴄᴀᴛɪᴏɴs (ᴏᴡɴᴇʀ)"
          lore:
             - "&7You will be notified"
             - "&7when your shops run out of stock or space."
       notify_stock_off:
          type: "RED_WOOL"
-         name: "Stock Notifications (owner)"
+         name: "sᴛᴏᴄᴋ ɴᴏᴛɪꜰɪᴄᴀᴛɪᴏɴs (ᴏᴡɴᴇʀ)"
          lore:
             - "&7You will not be notified"
             - "&7when your shops run out of stock or space."
    commands:
       currency:
          type: "EMERALD"
-         name: "Check Server Currency"
+         name: "ᴄʜᴇᴄᴋ sᴇʀᴠᴇʀ ᴄᴜʀʀᴇɴᴄʏ"
          lore:
             - "&7Display what currency"
             - "&7the server is using."
       set_currency:
          type: "GLOWSTONE_DUST"
-         name: "Set Server Currency"
+         name: "sᴇᴛ sᴇʀᴠᴇʀ ᴄᴜʀʀᴇɴᴄʏ"
          lore:
             - "&7Set the server currency"
             - "&7to the item in your hand."
       set_gamble:
-         name: "Set Gamble Display"
+         name: "sᴇᴛ ɢᴀᴍʙʟᴇ ᴅɪsᴘʟᴀʏ"
          lore:
             - "&7Set the gamble displays"
             - "&7to the item in your hand."
       refresh_displays:
          type: "BONE"
-         name: "Refresh Shop Displays"
+         name: "ʀᴇꜰʀᴇsʜ sʜᴏᴘ ᴅɪsᴘʟᴀʏs"
          lore:
             - "&7Refresh all of the"
             - "&7shop displays on the server."
       reload:
          type: "COBWEB"
-         name: "Reload Plugin"
+         name: "ʀᴇʟᴏᴀᴅ ᴘʟᴜɢɪɴ"
          lore:
             - "&7Reload the shop plugin."
       itemlist_allow_add:
          type: "WATER_BUCKET"
-         name: "Add to allow list"
+         name: "ᴀᴅᴅ ᴛᴏ ᴀʟʟᴏᴡ ʟɪsᴛ"
          lore:
             - "&7Add your current inventory"
             - "&7items to the item ALLOW LIST."
       itemlist_allow_remove:
          type: "BUCKET"
-         name: "Remove from allow list"
+         name: "ʀᴇᴍᴏᴠᴇ ꜰʀᴏᴍ ᴀʟʟᴏᴡ ʟɪsᴛ"
          lore:
             - "&7Remove your current inventory"
             - "&7items from the item ALLOW LIST."
       itemlist_deny_add:
          type: "WATER_BUCKET"
-         name: "Add to deny list"
+         name: "ᴀᴅᴅ ᴛᴏ ᴅᴇɴʏ ʟɪsᴛ"
          lore:
             - "&7Add your current inventory"
             - "&7items to the item DENY LIST."
       itemlist_deny_remove:
          type: "BUCKET"
-         name: "Remove from deny list"
+         name: "ʀᴇᴍᴏᴠᴇ ꜰʀᴏᴍ ᴅᴇɴʏ ʟɪsᴛ"
          lore:
             - "&7Remove your current inventory"
             - "&7items from the item DENY LIST."
    list:
       player_admin:
          type: "CHEST"
-         name: "Admin"
+         name: "ᴀᴅᴍɪɴ"
          lore:
             - "&7Shops owned by the server."
    search:
       input:
          type: "PAPER"
-         name: "keyword..."
+         name: "ᴋᴇʏᴡᴏʀᴅ..."
          lore:
             - "&7Type an item or player name,"
             - "&7then click the result to search."
       no_results:
          type: "BARRIER"
-         name: "&cNo shops found"
+         name: "&cɴᴏ sʜᴏᴘs ꜰᴏᴜɴᴅ"
          lore:
             - "&7No shops matched your search."
