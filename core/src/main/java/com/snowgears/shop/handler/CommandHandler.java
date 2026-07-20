@@ -2,23 +2,31 @@ package com.snowgears.shop.handler;
 
 import com.snowgears.shop.Shop;
 import com.snowgears.shop.gui.ShopGuiWindow;
+import com.snowgears.shop.shop.AbstractShop;
 import com.snowgears.shop.util.CurrencyType;
 import com.snowgears.shop.util.ItemListType;
+import com.snowgears.shop.util.PlayerNameCache;
 import com.snowgears.shop.util.PlayerSettings;
 import com.snowgears.shop.util.ShopMessage;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.OfflinePlayer;
+import org.bukkit.block.Block;
+import org.bukkit.block.data.type.WallSign;
 import org.bukkit.command.CommandMap;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.defaults.BukkitCommand;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.util.RayTraceResult;
 import org.bukkit.util.StringUtil;
 
 import java.lang.reflect.Field;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.UUID;
 
 public class CommandHandler extends BukkitCommand {
 
@@ -53,6 +61,14 @@ public class CommandHandler extends BukkitCommand {
                     //these are commands all players have access to
                     sendCommandMessage("list", player);
                     sendCommandMessage("currency", player);
+                    if(plugin.getGuiHandler().canUseSearch(player)){
+                        sendCommandMessage("search", player);
+                    }
+                    if(canUseTrust(player)){
+                        sendCommandMessage("trust", player);
+                        sendCommandMessage("untrust", player);
+                        sendCommandMessage("trusted", player);
+                    }
 
                     //these are commands only operators have access to
                     if (player.hasPermission("shop.operator") || player.isOp()) {
@@ -73,6 +89,28 @@ public class CommandHandler extends BukkitCommand {
                 sender.sendMessage("/"+this.getName()+" item refresh - refresh display items on all shops");
                 sender.sendMessage("/"+this.getName()+" reload - reload Shop plugin");
             }
+        } else if (args[0].equalsIgnoreCase("search")) {
+            if (!(sender instanceof Player)) {
+                sender.sendMessage("[Shop] This command can only be run as a player.");
+                return true;
+            }
+            Player player = (Player) sender;
+            if (!plugin.getGuiHandler().canUseSearch(player)) {
+                sendCommandMessage("not_authorized", player);
+                return true;
+            }
+            if (args.length == 1) {
+                //no keyword given: open the anvil text input
+                plugin.getGuiHandler().openAnvilSearch(player, null);
+            } else {
+                //inline keyword given: skip the anvil and open results directly
+                String keyword = String.join(" ", Arrays.copyOfRange(args, 1, args.length));
+                plugin.getGuiHandler().openSearchResults(player, keyword, null);
+            }
+        } else if (args[0].equalsIgnoreCase("history")) {
+            handleHistoryCommand(sender, args);
+        } else if (args[0].equalsIgnoreCase("trust") || args[0].equalsIgnoreCase("untrust") || args[0].equalsIgnoreCase("trusted")) {
+            handleTrustCommand(sender, args);
         } else if (args.length == 1) {
             if (args[0].equalsIgnoreCase("list")) {
                 if (sender instanceof Player) {
@@ -228,12 +266,27 @@ public class CommandHandler extends BukkitCommand {
             if(sender instanceof Player){
                 Player player = (Player)sender;
 
+                if(Shop.getPlugin().getGuiHandler().canUseSearch(player)) {
+                    results.add("search");
+                }
+
+                if(canUseHistory(player)) {
+                    results.add("history");
+                }
+
+                if(canUseTrust(player)) {
+                    results.add("trust");
+                    results.add("untrust");
+                    results.add("trusted");
+                }
+
                 if(player.hasPermission("shop.operator") || player.isOp()) {
                     showOperatorCommands = true;
                 }
             }
             else{
                 showOperatorCommands = true;
+                results.add("history");
             }
 
             if(showOperatorCommands){
@@ -253,6 +306,33 @@ public class CommandHandler extends BukkitCommand {
                 results.add("user");
                 results.add("owner");
                 results.add("stock");
+            }
+            else if(args[0].equalsIgnoreCase("history")){
+                if(canUseHistory(sender)){
+                    for(Player onlinePlayer : Bukkit.getOnlinePlayers()){
+                        results.add(onlinePlayer.getName());
+                    }
+                }
+                return sortedResults(args[1], results);
+            }
+            else if(args[0].equalsIgnoreCase("trust")){
+                if(sender instanceof Player && canUseTrust((Player) sender)){
+                    for(Player onlinePlayer : Bukkit.getOnlinePlayers()){
+                        if(!onlinePlayer.getUniqueId().equals(((Player) sender).getUniqueId())){
+                            results.add(onlinePlayer.getName());
+                        }
+                    }
+                }
+                return sortedResults(args[1], results);
+            }
+            else if(args[0].equalsIgnoreCase("untrust")){
+                if(sender instanceof Player && canUseTrust((Player) sender)){
+                    PlayerSettings settings = plugin.getGuiHandler().getPlayerSettings(((Player) sender).getUniqueId());
+                    for(UUID trustedUUID : settings.getTrusted()){
+                        results.add(PlayerNameCache.getName(trustedUUID));
+                    }
+                }
+                return sortedResults(args[1], results);
             }
 
             boolean showOperatorCommands = false;
@@ -281,6 +361,204 @@ public class CommandHandler extends BukkitCommand {
             return sortedResults(args[1], results);
         }
         return results;
+    }
+
+    /**
+     * Checks whether a sender may use the /shop history commands.
+     * Console is always allowed; players need the shop.history node (default: OP).
+     */
+    private boolean canUseHistory(CommandSender sender) {
+        if (!(sender instanceof Player)) {
+            return true;
+        }
+        Player player = (Player) sender;
+        if (plugin.usePerms()) {
+            return player.hasPermission("shop.history");
+        }
+        return player.isOp();
+    }
+
+    private void sendHistoryMessage(String subKey, CommandSender sender) {
+        String message = ShopMessage.getUnformattedMessage("history", subKey);
+        if (message == null || message.isEmpty()) {
+            return;
+        }
+        if (sender instanceof Player) {
+            ShopMessage.sendMessage(message, (Player) sender);
+        } else {
+            sender.sendMessage(org.bukkit.ChatColor.translateAlternateColorCodes('&', message));
+        }
+    }
+
+    private int parseHistoryPage(String pageArg) {
+        try {
+            return Math.max(1, Integer.parseInt(pageArg));
+        } catch (NumberFormatException e) {
+            return 1;
+        }
+    }
+
+    private void handleHistoryCommand(CommandSender sender, String[] args) {
+        if (!canUseHistory(sender)) {
+            sendCommandMessage("not_authorized", (Player) sender);
+            return;
+        }
+
+        // /shop history - show the history of the shop the player is looking at
+        if (args.length == 1) {
+            if (!(sender instanceof Player)) {
+                sender.sendMessage("[Shop] This command can only be run as a player.");
+                return;
+            }
+            Player player = (Player) sender;
+
+            AbstractShop shop = null;
+            RayTraceResult rayTrace = player.rayTraceBlocks(6);
+            if (rayTrace != null && rayTrace.getHitBlock() != null) {
+                Block hitBlock = rayTrace.getHitBlock();
+                if (hitBlock.getBlockData() instanceof WallSign) {
+                    shop = plugin.getShopHandler().getShop(hitBlock.getLocation());
+                } else if (plugin.getShopHandler().isChest(hitBlock)) {
+                    shop = plugin.getShopHandler().getShopByChest(hitBlock);
+                }
+            }
+
+            if (shop == null || shop.getId() == null) {
+                sendHistoryMessage("notLookingAtShop", sender);
+                return;
+            }
+
+            plugin.getLogHandler().queryHistoryByShop(sender, shop.getId(), shop.getOwnerName() + "'s shop", 1);
+            return;
+        }
+
+        // /shop history shop <shopUuid> [page] - paged continuation of the look-at variant
+        if (args[1].equalsIgnoreCase("shop")) {
+            if (args.length < 3) {
+                sendHistoryMessage("invalidShopUuid", sender);
+                return;
+            }
+            UUID shopUUID;
+            try {
+                shopUUID = UUID.fromString(args[2]);
+            } catch (IllegalArgumentException e) {
+                sendHistoryMessage("invalidShopUuid", sender);
+                return;
+            }
+            int page = args.length >= 4 ? parseHistoryPage(args[3]) : 1;
+
+            //if the shop is still loaded, use a friendly label; deleted shops fall back to the uuid
+            AbstractShop shop = plugin.getShopHandler().getShopById(shopUUID);
+            String label = shop != null ? shop.getOwnerName() + "'s shop" : "shop " + args[2];
+
+            plugin.getLogHandler().queryHistoryByShop(sender, shopUUID, label, page);
+            return;
+        }
+
+        // /shop history <player> [page]
+        String targetName = args[1];
+        OfflinePlayer target = Bukkit.getPlayerExact(targetName);
+        if (target == null) {
+            target = Bukkit.getOfflinePlayer(targetName);
+        }
+        if (target == null || (!target.isOnline() && !target.hasPlayedBefore())) {
+            sendHistoryMessage("unknownPlayer", sender);
+            return;
+        }
+        int page = args.length >= 3 ? parseHistoryPage(args[2]) : 1;
+        String label = target.getName() != null ? target.getName() : targetName;
+
+        plugin.getLogHandler().queryHistoryByPlayer(sender, target.getUniqueId(), label, page);
+    }
+
+    /**
+     * Checks whether a player may use the /shop trust commands (shop.trust node, default: true).
+     */
+    private boolean canUseTrust(Player player) {
+        return !plugin.usePerms() || player.hasPermission("shop.trust");
+    }
+
+    private void sendTrustMessage(String subKey, Player player, String targetName) {
+        String message = ShopMessage.getUnformattedMessage("trust", subKey);
+        if (message == null || message.isEmpty()) {
+            return;
+        }
+        message = message.replace("[target]", targetName != null ? targetName : "?")
+                .replace("[limit]", String.valueOf(plugin.getTrustLimit()));
+        ShopMessage.sendMessage(message, player);
+    }
+
+    private void handleTrustCommand(CommandSender sender, String[] args) {
+        if (!(sender instanceof Player)) {
+            sender.sendMessage("[Shop] This command can only be run as a player.");
+            return;
+        }
+        Player player = (Player) sender;
+        if (!canUseTrust(player)) {
+            sendCommandMessage("not_authorized", player);
+            return;
+        }
+
+        PlayerSettings settings = plugin.getGuiHandler().getPlayerSettings(player.getUniqueId());
+
+        // /shop trusted - list the sender's trusted players
+        if (args[0].equalsIgnoreCase("trusted")) {
+            List<UUID> trusted = settings.getTrusted();
+            if (trusted.isEmpty()) {
+                sendTrustMessage("listEmpty", player, null);
+                return;
+            }
+            List<String> names = new ArrayList<>();
+            for (UUID trustedUUID : trusted) {
+                names.add(PlayerNameCache.getName(trustedUUID));
+            }
+            String message = ShopMessage.getUnformattedMessage("trust", "listHeader");
+            if (message != null && !message.isEmpty()) {
+                ShopMessage.sendMessage(message.replace("[trusted list]", String.join(", ", names)), player);
+            }
+            return;
+        }
+
+        // /shop trust <player> and /shop untrust <player> both need a target
+        if (args.length < 2) {
+            sendCommandMessage(args[0].equalsIgnoreCase("trust") ? "trust" : "untrust", player);
+            return;
+        }
+
+        String targetName = args[1];
+        OfflinePlayer target = Bukkit.getPlayerExact(targetName);
+        if (target == null) {
+            target = Bukkit.getOfflinePlayer(targetName);
+        }
+        if (target == null || (!target.isOnline() && !target.hasPlayedBefore())) {
+            sendTrustMessage("unknownPlayer", player, targetName);
+            return;
+        }
+        String resolvedName = target.getName() != null ? target.getName() : targetName;
+
+        if (args[0].equalsIgnoreCase("trust")) {
+            if (target.getUniqueId().equals(player.getUniqueId())) {
+                sendTrustMessage("selfTrust", player, resolvedName);
+                return;
+            }
+            if (settings.isTrusted(target.getUniqueId())) {
+                sendTrustMessage("alreadyTrusted", player, resolvedName);
+                return;
+            }
+            int trustLimit = plugin.getTrustLimit();
+            if (trustLimit > 0 && settings.getTrusted().size() >= trustLimit) {
+                sendTrustMessage("limitReached", player, resolvedName);
+                return;
+            }
+            settings.addTrusted(target.getUniqueId());
+            sendTrustMessage("trusted", player, resolvedName);
+        } else {
+            if (!settings.removeTrusted(target.getUniqueId())) {
+                sendTrustMessage("notTrusted", player, resolvedName);
+                return;
+            }
+            sendTrustMessage("untrusted", player, resolvedName);
+        }
     }
 
     private void toggleOptionAndNotifyPlayer(Player player, PlayerSettings.Option option) {

@@ -272,20 +272,61 @@ creativeSelection:
       - "&6Open your inventory and select the item you want to receive."
       - "&eTo select the item, pick it up and drop it outside of the inventory window."
 
-guiSearchSelection:
-   enter:
-      - "&6Open your inventory and select the item you want to search for."
-      - "&eTo select the item, pick it up and drop it outside of the inventory window."
-   prompt:
-      - "&cYou cannot move in locked creative mode."
-      - "&6Open your inventory and select the item you want to search for."
-      - "&eTo select the item, pick it up and drop it outside of the inventory window."
+# Messages for the /shop trust, /shop untrust and /shop trusted commands #
+# Placeholders available in these messages:
+# [target] : the name of the player being trusted/untrusted
+# [limit] : the maximum number of trusted players allowed (trustLimit in config.yml)
+# [trusted list] : comma-separated list of trusted player names (list message only)
+trust:
+   trusted: '&aYou now trust &f[target] &ato open your shop chests.'
+   untrusted: '&aYou no longer trust &f[target] &ato open your shop chests.'
+   alreadyTrusted: '&c[target] is already on your trusted list.'
+   notTrusted: '&c[target] is not on your trusted list.'
+   selfTrust: '&cYou cannot trust yourself.'
+   limitReached: '&cYou cannot trust more than [limit] players.'
+   unknownPlayer: '&cThat player has never played on this server.'
+   listHeader: '&bTrusted players: &f[trusted list]'
+   listEmpty: '&7You have not trusted any players.'
+
+# Messages for the /shop history admin commands #
+# Placeholders available in these messages:
+# [target] : who the history is being shown for (player name or shop description)
+# [page] / [pages] : current page number / total number of pages
+# [date] : the date and time of the transaction (yyyy-MM-dd HH:mm)
+# [player] : the name of the player that used the shop
+# [action] : what the player did (see actionBought/actionSold/actionBartered/actionGambled below)
+# [amount] : the amount of items in the transaction
+# [item] : the (colour-stripped) name of the item in the transaction
+# [price] : the formatted price of the transaction
+# [owner] : the name of the shop owner ("admin" for admin shops)
+# [world] / [x] / [y] / [z] : the shop location (player-scoped history only)
+# [next page] : the next page number (footer only)
+# [next command] : the full command to view the next page (footer only)
+history:
+   header: '&d--- &bShop History: &f[target] &7(page &f[page]&7/&f[pages]&7) &d---'
+   entryShop: '&7[date] &f[player] &e[action] &f[amount]x [item] &7for &a[price] &7(owner &f[owner]&7)'
+   entryPlayer: '&7[date] &f[player] &e[action] &f[amount]x [item] &7for &a[price] &7(owner &f[owner]&7) at &f[world] [x],[y],[z]'
+   footer: '&7Type &b[next command] &7for more'
+   actionBought: 'BOUGHT'
+   actionSold: 'SOLD'
+   actionBartered: 'BARTERED'
+   actionGambled: 'GAMBLED'
+   noTransactions: '&7No transactions found.'
+   loggingDisabled: '&cTransaction logging is disabled on this server, so no history is available.'
+   notLookingAtShop: '&cYou are not looking at a shop sign or shop chest.'
+   unknownPlayer: '&cThat player has never played on this server.'
+   invalidShopUuid: '&cThat is not a valid shop id.'
+   error: '&cAn error occurred while looking up shop history. Check the console for details.'
 
 command:
    list: "&b/[plugin] list &7- list your shops on the server"
    list_output_total: "&lThere are &6[total shops]&f shops registered on the server."
    list_output_perms: "&7You have built [user amount] out of your [build limit] allotted shops."
    list_output_noperms: "&7You own [user amount] of these shops."
+   search: "&b/[plugin] search [keyword] &7- search shops by item or player name"
+   trust: "&b/[plugin] trust <player> &7- allow a player to open your shop chests"
+   untrust: "&b/[plugin] untrust <player> &7- remove a player from your trusted list"
+   trusted: "&b/[plugin] trusted &7- list the players you trust"
    currency: "&b/[plugin] currency &7- info about the currency shops use"
    currency_output: "&7The server is using [currency name] as currency."
    currency_output_tip: "&7To change this, run the command '/[plugin] setcurrency' with the item you want in your hand."

@@ -993,17 +993,6 @@ public class ShopMessage {
         }
 
         count = 1;
-        for(String s : chatConfig.getStringList("guiSearchSelection.enter")){
-            messageMap.put("guiSearchSelection_enter"+count, s);
-            count++;
-        }
-        count = 1;
-        for(String s : chatConfig.getStringList("guiSearchSelection.prompt")){
-            messageMap.put("guiSearchSelection_prompt"+count, s);
-            count++;
-        }
-
-        count = 1;
         for(String s : chatConfig.getStringList("transaction.OFFLINE_TRANSACTIONS_NOTIFICATION.summary")){
             messageMap.put("offline_summary"+count, s);
             count++;
@@ -1012,6 +1001,35 @@ public class ShopMessage {
         messageMap.put("offline_outOfStockShop", chatConfig.getString("transaction.OFFLINE_TRANSACTIONS_NOTIFICATION.outOfStockShop"));
         messageMap.put("offline_moreOutOfStock", chatConfig.getString("transaction.OFFLINE_TRANSACTIONS_NOTIFICATION.moreOutOfStock"));
 
+        messageMap.put("trust_trusted", chatConfig.getString("trust.trusted"));
+        messageMap.put("trust_untrusted", chatConfig.getString("trust.untrusted"));
+        messageMap.put("trust_alreadyTrusted", chatConfig.getString("trust.alreadyTrusted"));
+        messageMap.put("trust_notTrusted", chatConfig.getString("trust.notTrusted"));
+        messageMap.put("trust_selfTrust", chatConfig.getString("trust.selfTrust"));
+        messageMap.put("trust_limitReached", chatConfig.getString("trust.limitReached"));
+        messageMap.put("trust_unknownPlayer", chatConfig.getString("trust.unknownPlayer"));
+        messageMap.put("trust_listHeader", chatConfig.getString("trust.listHeader"));
+        messageMap.put("trust_listEmpty", chatConfig.getString("trust.listEmpty"));
+
+        messageMap.put("history_header", chatConfig.getString("history.header"));
+        messageMap.put("history_entryShop", chatConfig.getString("history.entryShop"));
+        messageMap.put("history_entryPlayer", chatConfig.getString("history.entryPlayer"));
+        messageMap.put("history_footer", chatConfig.getString("history.footer"));
+        messageMap.put("history_actionBought", chatConfig.getString("history.actionBought"));
+        messageMap.put("history_actionSold", chatConfig.getString("history.actionSold"));
+        messageMap.put("history_actionBartered", chatConfig.getString("history.actionBartered"));
+        messageMap.put("history_actionGambled", chatConfig.getString("history.actionGambled"));
+        messageMap.put("history_noTransactions", chatConfig.getString("history.noTransactions"));
+        messageMap.put("history_loggingDisabled", chatConfig.getString("history.loggingDisabled"));
+        messageMap.put("history_notLookingAtShop", chatConfig.getString("history.notLookingAtShop"));
+        messageMap.put("history_invalidShopUuid", chatConfig.getString("history.invalidShopUuid"));
+        messageMap.put("history_unknownPlayer", chatConfig.getString("history.unknownPlayer"));
+        messageMap.put("history_error", chatConfig.getString("history.error"));
+
+        messageMap.put("command_search", chatConfig.getString("command.search"));
+        messageMap.put("command_trust", chatConfig.getString("command.trust"));
+        messageMap.put("command_untrust", chatConfig.getString("command.untrust"));
+        messageMap.put("command_trusted", chatConfig.getString("command.trusted"));
         messageMap.put("command_list", chatConfig.getString("command.list"));
         messageMap.put("command_list_output_total", chatConfig.getString("command.list_output_total"));
         messageMap.put("command_list_output_perms", chatConfig.getString("command.list_output_perms"));
