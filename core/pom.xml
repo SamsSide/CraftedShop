@@ -15,7 +15,10 @@
     </parent>
 
     <properties>
-        <spigot.version>1.21.1-R0.1-SNAPSHOT</spigot.version>
+        <!-- Paper API artifact version for MC 1.21.11 -->
+        <paper.version>1.21.11-R0.1-SNAPSHOT</paper.version>
+        <!-- Spigot (remapped-mojang, via BuildTools) artifact version for MC 1.21.11 -->
+        <spigot.version>1.21.11-R0.2-SNAPSHOT</spigot.version>
     </properties>
 
     <!-- core module info -->
@@ -81,6 +84,24 @@
 
     <dependencyManagement>
         <dependencies>
+            <!-- Pin adventure to the version paper-api 1.21.11 compiles against.
+                 The PlotSquared BOM below would otherwise downgrade it to 4.18.0,
+                 which is missing classes referenced by the 1.21.11 Paper API. -->
+            <dependency>
+                <groupId>net.kyori</groupId>
+                <artifactId>adventure-api</artifactId>
+                <version>4.26.1</version>
+            </dependency>
+            <dependency>
+                <groupId>net.kyori</groupId>
+                <artifactId>adventure-key</artifactId>
+                <version>4.26.1</version>
+            </dependency>
+            <dependency>
+                <groupId>net.kyori</groupId>
+                <artifactId>adventure-text-minimessage</artifactId>
+                <version>4.26.1</version>
+            </dependency>
             <dependency>
                 <groupId>com.intellectualsites.bom</groupId> <!-- PlotSquared -->
                 <artifactId>bom-newest</artifactId>
@@ -114,7 +135,7 @@
         <dependency>
             <groupId>org.mockbukkit.mockbukkit</groupId>
             <artifactId>mockbukkit-v1.21</artifactId>
-            <version>4.0.0</version>
+            <version>4.110.0</version>
             <scope>test</scope>
         </dependency>
         <dependency>
@@ -129,7 +150,7 @@
         <dependency>
             <groupId>io.papermc.paper</groupId>
             <artifactId>paper-api</artifactId>
-            <version>${spigot.version}</version>
+            <version>${paper.version}</version>
             <scope>provided</scope>
         </dependency>
         <dependency>
@@ -179,7 +200,7 @@
         <dependency>
             <groupId>com.github.spnda</groupId>
             <artifactId>BlockProt</artifactId>
-            <version>1.2.6</version>
+            <version>1.2.7</version>
             <scope>provided</scope>
             <exclusions>
                 <exclusion>
@@ -228,12 +249,6 @@
             <scope>compile</scope>
         </dependency>
         <dependency>
-            <groupId>org.mariadb.jdbc</groupId>
-            <artifactId>mariadb-java-client</artifactId>
-            <version>2.7.5</version>
-            <scope>compile</scope>
-        </dependency>
-        <dependency>
             <groupId>com.h2database</groupId>
             <artifactId>h2</artifactId>
             <version>2.1.214</version> <!-- Updating to 2.2.220 broke things, leave it here for now -->
@@ -262,6 +277,13 @@
             <groupId>com.github.technicallycoded</groupId>
             <artifactId>FoliaLib</artifactId>
             <version>0.4.4</version>
+            <scope>compile</scope>
+        </dependency>
+        <!-- AnvilGUI dependency (keyword search input) - shaded and relocated -->
+        <dependency>
+            <groupId>net.wesjd</groupId>
+            <artifactId>anvilgui</artifactId>
+            <version>1.10.10-SNAPSHOT</version>
             <scope>compile</scope>
         </dependency>
         <!-- DataFixerUpper & brigadier dependencies (needed for the Display class... for now...) -->
@@ -366,7 +388,7 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-shade-plugin</artifactId>
-                <version>3.4.1</version>
+                <version>3.6.0</version>
                 <executions>
                     <execution>
                         <phase>package</phase>
@@ -379,14 +401,15 @@
                                     <pattern>com.zaxxer.hikari</pattern>
                                     <shadedPattern>ShopDB</shadedPattern>
                                 </relocation>
-                                <relocation>
-                                    <pattern>org.mariadb.jdbc</pattern>
-                                    <shadedPattern>com.snowgears.shop.artifact.mariadbjdbc</shadedPattern>
-                                </relocation>
                                 <!-- FoliaLib relocation -->
                                 <relocation>
                                     <pattern>com.tcoded.folialib</pattern>
                                     <shadedPattern>com.snowgears.shop.artifact.folialib</shadedPattern>
+                                </relocation>
+                                <!-- AnvilGUI relocation -->
+                                <relocation>
+                                    <pattern>net.wesjd.anvilgui</pattern>
+                                    <shadedPattern>com.snowgears.shop.artifact.anvilgui</shadedPattern>
                                 </relocation>
                             </relocations>
                         </configuration>

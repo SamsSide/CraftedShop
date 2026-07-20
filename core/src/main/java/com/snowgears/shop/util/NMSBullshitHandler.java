@@ -57,28 +57,23 @@ public class NMSBullshitHandler {
         try {
             this.craftItemStackClass = Class.forName(mcVersion + ".inventory.CraftItemStack");
             this.craftChatMessageClass = Class.forName(mcVersion + ".util.CraftChatMessage");
-            // Server Version will be 0 for Paper
-            if (Math.floor(this.getServerVersion()) >= 117.0D || this.getServerVersion() == 0) {
-                this.craftWorldClass = Class.forName(mcVersion + ".CraftWorld");
-                this.craftPlayerClass = Class.forName(mcVersion + ".entity.CraftPlayer");
+            this.craftWorldClass = Class.forName(mcVersion + ".CraftWorld");
+            this.craftPlayerClass = Class.forName(mcVersion + ".entity.CraftPlayer");
 
-                // java.lang.ClassNotFoundException: net.minecraft.server.v1_17_R1.ItemStack
+            Shop.getPlugin().getLogger().debug("CraftItemStack: " + this.craftItemStackClass.toString());
+            Shop.getPlugin().getLogger().debug("CraftWorld: " + this.craftWorldClass.toString());
+            Shop.getPlugin().getLogger().debug("CraftPlayer: " + this.craftPlayerClass.toString());
 
-                Shop.getPlugin().getLogger().debug("CraftItemStack: " + this.craftItemStackClass.toString());
-                Shop.getPlugin().getLogger().debug("CraftWorld: " + this.craftWorldClass.toString());
-                Shop.getPlugin().getLogger().debug("CraftPlayer: " + this.craftPlayerClass.toString());
-                
-                // Cache the commonly used methods
-                try {
-                    chatMessageFromStringMethod = craftChatMessageClass.getMethod("fromStringOrNull", String.class);
-                    asNMSCopyMethod = craftItemStackClass.getMethod("asNMSCopy", org.bukkit.inventory.ItemStack.class);
-                    getHandleWorldMethod = craftWorldClass.getMethod("getHandle");
-                    getHandlePlayerMethod = craftPlayerClass.getMethod("getHandle");
-                    
-                    Shop.getPlugin().getLogger().debug("Successfully cached reflection methods");
-                } catch (NoSuchMethodException e) {
-                    Shop.getPlugin().getLogger().warning("Failed to cache some reflection methods: " + e.getMessage());
-                }
+            // Cache the commonly used methods
+            try {
+                chatMessageFromStringMethod = craftChatMessageClass.getMethod("fromStringOrNull", String.class);
+                asNMSCopyMethod = craftItemStackClass.getMethod("asNMSCopy", org.bukkit.inventory.ItemStack.class);
+                getHandleWorldMethod = craftWorldClass.getMethod("getHandle");
+                getHandlePlayerMethod = craftPlayerClass.getMethod("getHandle");
+
+                Shop.getPlugin().getLogger().debug("Successfully cached reflection methods");
+            } catch (NoSuchMethodException e) {
+                Shop.getPlugin().getLogger().warning("Failed to cache some reflection methods: " + e.getMessage());
             }
         } catch (Error | Exception e) {
             Shop.getPlugin().getLogger().log(java.util.logging.Level.SEVERE, "Unable to retrieve a NMS class used for NBT data. Are you using a supported server type/version? We suggest you use PaperMC for running Shop! Visual displays will now be disabled.");

@@ -45,23 +45,20 @@ public final class ItemHoverEventHelper {
     public static HoverEvent createFrom(final ItemStack bukkitItem) {
         if (Shop.getPlugin().isMockBukkit()) { return new HoverEvent(HoverEvent.Action.SHOW_ITEM, new net.md_5.bungee.api.chat.hover.content.Item(bukkitItem.getType().getKey().toString(), bukkitItem.getAmount(), null)); }
 
-        // If we are 1.20.5+, we have to use the new Item Components Data system
-        // If we are below 1.20.5, we have to use the old NBT tag system
-        if (MCVersion.atLeast("1.20.5")) {
-            try {
-                // Note: `serializeItemAsJson` is a Paper API method
-                JsonObject obj = null;
-                // If we are paper, we can use the getUnsafe method to get the hover event, which is better than the NMS method
-                if (Shop.getPlugin().getFoliaLib().isPaper()) { obj = Bukkit.getUnsafe().serializeItemAsJson(bukkitItem); } 
-                else { obj = ItemStackUtils.serializeItemAsJson(bukkitItem); } // nms code for same paper api
-                if (obj != null) {
-                    return new HoverEvent(HoverEvent.Action.SHOW_ITEM, new HoverItem(obj));
-                }
-            } catch (Exception ignored) {
-                // Paper-specific API not available, and/or NMS hook not working, or old version; fall back to legacy tag path below
+        // MC 1.21.11+ always uses the Item Components Data system
+        try {
+            // Note: `serializeItemAsJson` is a Paper API method
+            JsonObject obj = null;
+            // If we are paper, we can use the getUnsafe method to get the hover event, which is better than the NMS method
+            if (Shop.getPlugin().getFoliaLib().isPaper()) { obj = Bukkit.getUnsafe().serializeItemAsJson(bukkitItem); }
+            else { obj = ItemStackUtils.serializeItemAsJson(bukkitItem); } // nms code for same paper api
+            if (obj != null) {
+                return new HoverEvent(HoverEvent.Action.SHOW_ITEM, new HoverItem(obj));
             }
+        } catch (Exception ignored) {
+            // Paper-specific API not available and/or NMS hook not working; fall back to legacy tag path below
         }
-        // There was either no json object returned (<1.20.5) or there was an error, regardless attempt the legacy method
+        // There was either no json object returned or there was an error, regardless attempt the legacy method
         return createFromLegacy(bukkitItem);
     }
 

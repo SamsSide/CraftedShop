@@ -211,7 +211,8 @@ public class MCVersion {
     }
 
     // Version specific checks for convienence
+    // This plugin targets MC 1.21.11+, so translation keys are always supported.
     public static boolean isTranslationSupported() {
-        return MCVersion.atLeast("1.16");
+        return true;
     }
 }

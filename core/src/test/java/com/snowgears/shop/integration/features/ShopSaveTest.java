@@ -268,18 +268,18 @@ public class ShopSaveTest extends BaseMockBukkitTest {
         assertEquals(4, getAtPath(root1, "shops." + playerUuid + ".1.amount"));
         assertEquals(2.0, ((Number) getAtPath(root1, "shops." + playerUuid + ".1.price")).doubleValue(), 0.0001);
         assertEquals("sell", getAtPath(root1, "shops." + playerUuid + ".1.type"));
-        assertEquals("DIRT", getAtPath(root1, "shops." + playerUuid + ".1.item.type"));
+        assertEquals("DIRT", getItemMaterial(root1, "shops." + playerUuid + ".1.item"));
         // Player1 shop 2 assertions
         assertEquals(8, getAtPath(root1, "shops." + playerUuid + ".2.amount"));
         assertEquals(3.0, ((Number) getAtPath(root1, "shops." + playerUuid + ".2.price")).doubleValue(), 0.0001);
         assertEquals("sell", getAtPath(root1, "shops." + playerUuid + ".2.type"));
-        assertEquals("STONE", getAtPath(root1, "shops." + playerUuid + ".2.item.type"));
+        assertEquals("STONE", getItemMaterial(root1, "shops." + playerUuid + ".2.item"));
 
         // Player2 only one shop (index 1)
         assertEquals(4, getAtPath(root2, "shops." + player2Uuid + ".1.amount"));
         assertEquals(1.0, ((Number) getAtPath(root2, "shops." + player2Uuid + ".1.price")).doubleValue(), 0.0001);
         assertEquals("sell", getAtPath(root2, "shops." + player2Uuid + ".1.type"));
-        assertEquals("OAK_LOG", getAtPath(root2, "shops." + player2Uuid + ".1.item.type"));
+        assertEquals("OAK_LOG", getItemMaterial(root2, "shops." + player2Uuid + ".1.item"));
     }
 
     @Test
@@ -313,6 +313,21 @@ public class ShopSaveTest extends BaseMockBukkitTest {
         int savedSecond = plugin.getShopHandler().saveShops(player.getUniqueId(), true);
         assertEquals(-1, savedSecond, "File should be deleted when player has no shops");
         assertFalse(playerFile.exists(), "Player save should be removed when player has no shops");
+    }
+
+    /**
+     * Reads the material name of a serialized ItemStack from raw YAML, supporting both the
+     * legacy serialization format ({@code type: DIRT}) and the modern 1.21.5+ format
+     * ({@code id: minecraft:dirt}).
+     */
+    private static String getItemMaterial(java.util.Map<String, Object> root, String itemPath) {
+        Object type = getAtPath(root, itemPath + ".type");
+        if (type != null) return type.toString();
+        Object id = getAtPath(root, itemPath + ".id");
+        if (id == null) return null;
+        String name = id.toString();
+        if (name.startsWith("minecraft:")) name = name.substring("minecraft:".length());
+        return name.toUpperCase();
     }
 
     private static Object getAtPath(java.util.Map<String, Object> root, String path) {

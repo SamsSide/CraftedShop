@@ -2,7 +2,7 @@ name: Shop
 author: SnowGears
 description: Easily create shops to buy or sell items!
 version: ${project.version}
-api-version: 1.14
+api-version: 1.21
 folia-supported: true
 main: com.snowgears.shop.Shop
 softdepend: [NBTAPI, Vault, WorldGuard, Towny, LWC, DynMap, BlueMap, BentoBox, AdvancedRegionMarket, Multiverse-Core, Bolt, BlockProt]
@@ -61,6 +61,15 @@ permissions:
     shop.gui.teleport:
         description: Allows player to use teleport to shops by using the gui.
         default: op
+    shop.search:
+        description: Allows player to search shops by keyword (anvil search GUI and /shop search command).
+        default: true
+    shop.history:
+        description: Allows player to view shop transaction history with /shop history (admin feature).
+        default: op
+    shop.trust:
+        description: Allows player to manage their trusted list with /shop trust, /shop untrust and /shop trusted.
+        default: true
     shop.operator:
         description: Allows access to operator actions like setting currency, setting the gamble item, reloading configs, creating gamble/admin shops, etc.
         default: op
