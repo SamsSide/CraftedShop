@@ -188,6 +188,13 @@ public class ShopListener implements Listener {
                 if (!shop.getOwnerUUID().equals(player.getUniqueId())) {
                     // Fire a pre-open event to allow integrations (e.g., protection plugins) to let trusted players open the container
                     PlayerOpenShopEvent preOpenEvent = new PlayerOpenShopEvent(player, shop, OpenTarget.CHEST, OpenMode.SHOP_ACTION);
+
+                    // Shop's own trust system (/shop trust): trusted players get full container access.
+                    // Admin shops are excluded, and any listener may still cancel the event to hard-deny access.
+                    if (!shop.isAdmin() && plugin.getGuiHandler().isTrustedBy(shop.getOwnerUUID(), player.getUniqueId())) {
+                        preOpenEvent.setMode(OpenMode.OPEN_CONTAINER);
+                    }
+
                     Bukkit.getPluginManager().callEvent(preOpenEvent);
 
                     if (preOpenEvent.isCancelled()) {

@@ -98,6 +98,7 @@ public class Shop extends JavaPlugin {
     private NavigableMap<Double, String> priceSuffixes;
     private Double priceSuffixMinimumValue;
     private boolean destroyShopRequiresSneak;
+    private int trustLimit;
     private int hoursOfflineToRemoveShops;
     private boolean playSounds;
     private boolean playEffects;
@@ -387,6 +388,7 @@ public class Shop extends JavaPlugin {
         }
 
         destroyShopRequiresSneak = config.getBoolean("destroyShopRequiresSneak");
+        trustLimit = Math.max(0, config.getInt("trustLimit", 10));
 
         try {
             currencyType = CurrencyType.valueOf(config.getString("currency.type"));
@@ -1161,6 +1163,13 @@ public class Shop extends JavaPlugin {
 
     public boolean getDestroyShopRequiresSneak(){
         return destroyShopRequiresSneak;
+    }
+
+    /**
+     * The maximum number of players a player may trust with /shop trust (0 = unlimited).
+     */
+    public int getTrustLimit(){
+        return trustLimit;
     }
 
     public double getTeleportCost(){
