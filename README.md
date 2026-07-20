@@ -7,6 +7,8 @@ Allows players to quickly create shops to buy, sell, barter, or gamble items sea
 
 By focusing on ease of use, players of any skill level can create in-game shops in a way that feels like a native feature.
 
+> **This fork requires Minecraft 1.21.11 or newer** (Paper recommended). Support for older Minecraft versions has been dropped.
+
 [![Server Metrics](https://bstats.org/signatures/bukkit/shop-the-intuitive-shop-plugin.svg)](https://bstats.org/plugin/bukkit/shop-the-intuitive-shop-plugin/25211)
 
 ## Features
@@ -18,7 +20,9 @@ By focusing on ease of use, players of any skill level can create in-game shops 
 - **Admin Shops:** Create shops that don't need to be stocked
 - **Display Options:** Change between different types of displays (item floating, glass case, large item, item frame)
 - **Holographic Displays:** Optional and fully configurable displays above shops
-- **Find Shops:** Easily find shops selling specific items and teleport to them (optional)
+- **Keyword Search:** Search shops by item name or owner name with an anvil text input (GUI search icon or `/shop search`), then teleport to results (optional)
+- **Trust System:** Let players grant chest access to friends with `/shop trust` — trusted players can stock and empty shop chests, but never manage or destroy the shop
+- **Transaction History:** Admins can inspect any shop's or player's transaction history with `/shop history`
 - **Integration Support:** Works with WorldGuard, Towny, AdvancedRegionMarket, DynMap, BlueMap, and more
 - **Container Support:** Works with chests, double chests, barrels, even shulker boxes!
 
@@ -33,6 +37,51 @@ By focusing on ease of use, players of any skill level can create in-game shops 
 Simply place a sign on a container (chest, barrel, etc.) and format it according to the shop type you want to create. Right-click the sign with the item you want to trade, and the shop will be created.
 
 Players can then interact with the shop by right-clicking the sign.
+
+## Fork Changes (SamsSide/Shop)
+This fork adds the following on top of upstream Shop:
+
+### Anvil Keyword Search
+The old creative-inventory item-pick search has been replaced with a text search:
+- Click the **search icon** in the shop GUI, or run **`/shop search`**, to open an anvil text input
+- Type any keyword — matching is a case-insensitive substring against the sold item's custom display name, the item's material/localised name, and the shop owner's name
+- **`/shop search <keyword...>`** skips the anvil and opens results directly
+- Clicking a result teleports you to the shop (same `shop.gui.teleport` gate, `teleportCost` and `teleportCooldown` still apply)
+- The anvil title, input placeholder, and "no results" icon are configurable in `guiConfig.yml`
+
+### Trust System
+- **`/shop trust <player>`** — allow a player to open all of your shop chests (current and future ones), even while you are offline
+- **`/shop untrust <player>`** — remove them again (takes effect on their next chest open)
+- **`/shop trusted`** — list who you trust
+- Trust grants **chest access only**: trusted players can put items in and take items out, but cannot destroy the shop, break the sign/chest, change prices, or manage the shop in any way
+- Trust never applies to admin shops, and never bypasses WorldGuard region denials or protection-plugin (Bolt/BlockProt/LWC) hard denies
+- The list cap is configurable via `trustLimit` in `config.yml` (default 10, `0` = unlimited)
+
+### Admin Transaction History
+- **`/shop history`** — look at a shop sign or chest and see that shop's transaction history
+- **`/shop history <player> [page]`** — full history where the player was the customer **or** the shop owner, newest first
+- **`/shop history shop <shopUuid> [page]`** — paged continuation of the look-at variant (printed in its footer)
+- Results are paged 8 per page and fetched asynchronously; every line is configurable in `chatConfig.yml` (`history` section)
+- Requires transaction logging (`logging.type: FILE`) to be enabled
+
+### Storage Changes
+- **MySQL/MariaDB support has been removed.** `logging.type` now accepts only `OFF` and `FILE` (local H2 database, the default). Old configs that still say `MYSQL`/`MARIADB` automatically fall back to `FILE` with a console warning.
+- New `logging.retentionDays` config key (default **90**, `0` = keep forever): transaction log rows older than the cutoff are purged automatically once every 24 hours (asynchronously).
+
+### New Permissions
+| Permission | Description | Default |
+|---|---|---|
+| `shop.search` | Use the anvil keyword search (GUI icon and `/shop search`) | `true` |
+| `shop.trust` | Manage a trusted list with `/shop trust`, `/shop untrust`, `/shop trusted` | `true` |
+| `shop.history` | View shop/player transaction history with `/shop history` | `op` |
+
+### New Config Keys
+| Key | File | Description | Default |
+|---|---|---|---|
+| `trustLimit` | `config.yml` | Max players on a trusted list (`0` = unlimited) | `10` |
+| `logging.retentionDays` | `config.yml` | Days of transaction history to keep (`0` = forever) | `90` |
+| `titles.search`, `icons.search.input`, `icons.search.no_results` | `guiConfig.yml` | Anvil search title, input placeholder item, and empty-results icon | — |
+| `trust.*`, `history.*`, `command.search/trust/untrust/trusted` | `chatConfig.yml` | All user-facing strings for the new features | — |
 
 ## Developer Resources
 Check out the [Developer Documentation](https://www.spigotmc.org/wiki/shop-developer-wiki/) for API usage and integration information.
