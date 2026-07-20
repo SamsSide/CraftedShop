@@ -32,6 +32,7 @@ titles:
    settings: "Your Settings"
    list_search_results: "Search Results"
    commands: "Commands"
+   search: "Search Shops"
 
 icons:
    all:
@@ -257,3 +258,15 @@ icons:
          name: "Admin"
          lore:
             - "&7Shops owned by the server."
+   search:
+      input:
+         type: "PAPER"
+         name: "keyword..."
+         lore:
+            - "&7Type an item or player name,"
+            - "&7then click the result to search."
+      no_results:
+         type: "BARRIER"
+         name: "&cNo shops found"
+         lore:
+            - "&7No shops matched your search."

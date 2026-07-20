@@ -3,9 +3,6 @@ package com.snowgears.shop.listener;
 
 import com.snowgears.shop.Shop;
 import com.snowgears.shop.event.PlayerInitializeShopEvent;
-import com.snowgears.shop.gui.HomeWindow;
-import com.snowgears.shop.gui.ListSearchResultsWindow;
-import com.snowgears.shop.handler.ShopGuiHandler;
 import com.snowgears.shop.shop.AbstractShop;
 import com.snowgears.shop.shop.ShopType;
 import com.snowgears.shop.util.PlayerData;
@@ -35,8 +32,6 @@ import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.*;
 import org.bukkit.inventory.ItemStack;
 
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
 import java.util.HashMap;
 import java.util.UUID;
 import java.util.logging.Level;
@@ -92,7 +87,7 @@ public class CreativeSelectionListener implements Listener {
                     } else {
                         if ((shop.getType() == ShopType.BARTER && shop.getItemStack() != null && shop.getSecondaryItemStack() == null)
                                 || shop.getType() == ShopType.BUY || shop.getType() == ShopType.COMBO) {
-                            this.putPlayerInCreativeSelection(player, clicked.getLocation(), false);
+                            this.putPlayerInCreativeSelection(player, clicked.getLocation());
                         }
                     }
                 }
@@ -168,23 +163,9 @@ public class CreativeSelectionListener implements Listener {
     public void inventoryClose(InventoryCloseEvent event) {
         if (!(event.getPlayer() instanceof Player))
             return;
-        
+
         Player player = (Player) event.getPlayer();
-        
-        //don't remove player data if they just clicked the search icon
-        try {
-            Object view = event.getView();
-            Method getTitle = view.getClass().getMethod("getTitle");
-            getTitle.setAccessible(true);
-            // Check if they're in a special GUI window, if so return early
-            if(getTitle.invoke(view).equals(Shop.getPlugin().getGuiHandler().getTitle(ShopGuiHandler.GuiTitle.HOME)) || 
-               getTitle.invoke(view).equals(Shop.getPlugin().getGuiHandler().getTitle(ShopGuiHandler.GuiTitle.LIST_SHOPS))){
-                return;
-            }
-        } catch (NoSuchMethodException | InvocationTargetException | IllegalAccessException e) {
-            plugin.getLogger().log(Level.SEVERE, "Error checking inventory title", e);
-        }
-        
+
         // Check if player is online - this handles the PlayerQuitEvent case as well
         if (player.isOnline()) {
             // Immediately remove from creative selection without delay
@@ -245,67 +226,57 @@ public class CreativeSelectionListener implements Listener {
         // Only allow slot -999 (dropping outside the inventory) which is our intended
         // mechanism for selecting an item
         if (event.getSlot() == -999 && selectedItem != null) {
-            if (!playerData.isGuiSearch()) {
-                AbstractShop shop = playerData.getShop();
-                if (shop != null) {
-                    if (shop.getType() == ShopType.BUY || shop.getType() == ShopType.COMBO) {
+            AbstractShop shop = playerData.getShop();
+            if (shop != null) {
+                if (shop.getType() == ShopType.BUY || shop.getType() == ShopType.COMBO) {
 
-                        PlayerInitializeShopEvent e = new PlayerInitializeShopEvent(player, shop);
-                        Bukkit.getServer().getPluginManager().callEvent(e);
+                    PlayerInitializeShopEvent e = new PlayerInitializeShopEvent(player, shop);
+                    Bukkit.getServer().getPluginManager().callEvent(e);
 
-                        if (e.isCancelled()) {
-                            return;
-                        }
-
-                        shop.setItemStack(selectedItem);
-                        plugin.getShopCreationUtil().sendCreationSuccess(player, shop);
-
-                    } else if (shop.getType() == ShopType.BARTER) {
-
-                        PlayerInitializeShopEvent e = new PlayerInitializeShopEvent(player, shop);
-                        Bukkit.getServer().getPluginManager().callEvent(e);
-
-                        if (e.isCancelled()) {
-                            return;
-                        }
-
-                        shop.setSecondaryItemStack(selectedItem);
-                        plugin.getShopCreationUtil().sendCreationSuccess(player, shop);
-                        plugin.getLogHandler().logAction(player, shop, ShopActionType.INIT);
+                    if (e.isCancelled()) {
+                        return;
                     }
+
+                    shop.setItemStack(selectedItem);
+                    plugin.getShopCreationUtil().sendCreationSuccess(player, shop);
+
+                } else if (shop.getType() == ShopType.BARTER) {
+
+                    PlayerInitializeShopEvent e = new PlayerInitializeShopEvent(player, shop);
+                    Bukkit.getServer().getPluginManager().callEvent(e);
+
+                    if (e.isCancelled()) {
+                        return;
+                    }
+
+                    shop.setSecondaryItemStack(selectedItem);
+                    plugin.getShopCreationUtil().sendCreationSuccess(player, shop);
+                    plugin.getLogHandler().logAction(player, shop, ShopActionType.INIT);
+                }
+                removePlayerFromCreativeSelection(player);
+            }
+            //there is a chest creation process
+            else if(plugin.getMiscListener().getShopCreationProcess(player) != null) {
+
+                //they just hit a chest with an open hand (so they are making a BUY shop) and now need to choose an item from creative selection
+                ShopCreationProcess currentProcess = plugin.getMiscListener().getShopCreationProcess(player);
+                if(currentProcess.getStep() == ITEM){
+                    currentProcess.setItemStack(selectedItem);
+                    currentProcess.setShopType(ShopType.BUY);
+                    currentProcess.displayFloatingText(ShopType.BUY.toString(), "createHitChestAmount");
                     removePlayerFromCreativeSelection(player);
                 }
-                //there is a chest creation process
-                else if(plugin.getMiscListener().getShopCreationProcess(player) != null) {
-
-                    //they just hit a chest with an open hand (so they are making a BUY shop) and now need to choose an item from creative selection
-                    ShopCreationProcess currentProcess = plugin.getMiscListener().getShopCreationProcess(player);
-                    if(currentProcess.getStep() == ITEM){
-                        currentProcess.setItemStack(selectedItem);
-                        currentProcess.setShopType(ShopType.BUY);
-                        currentProcess.displayFloatingText(ShopType.BUY.toString(), "createHitChestAmount");
-                        removePlayerFromCreativeSelection(player);
-                    }
-                    //they just hit a chest with an open hand when creating a barter shop and need choose a barter item from creative selection
-                    else if(currentProcess.getStep() == ShopCreationProcess.ChatCreationStep.BARTER_ITEM){
-                        currentProcess.setBarterItemStack(selectedItem);
-                        currentProcess.displayFloatingText(ShopType.BARTER.toString(), "createHitChestBarterAmount");
-                        removePlayerFromCreativeSelection(player);
-                    }
+                //they just hit a chest with an open hand when creating a barter shop and need choose a barter item from creative selection
+                else if(currentProcess.getStep() == ShopCreationProcess.ChatCreationStep.BARTER_ITEM){
+                    currentProcess.setBarterItemStack(selectedItem);
+                    currentProcess.displayFloatingText(ShopType.BARTER.toString(), "createHitChestBarterAmount");
+                    removePlayerFromCreativeSelection(player);
                 }
-            }
-            //player data is a GUI Search
-            else{
-                removePlayerFromCreativeSelection(player);
-
-                ListSearchResultsWindow searchResultsWindow = new ListSearchResultsWindow(player.getUniqueId(), selectedItem);
-                searchResultsWindow.setPrevWindow(new HomeWindow(player.getUniqueId()));
-                plugin.getGuiHandler().setWindow(player, searchResultsWindow);
             }
         }
     }
 
-    public void putPlayerInCreativeSelection(Player player, Location shopSignLocation, boolean guiSearch) {
+    public void putPlayerInCreativeSelection(Player player, Location shopSignLocation) {
         // Sanity check, make sure players don't somehow go into creative mode when it's disabled!
         if (!plugin.allowCreativeSelection()) {
             ShopMessage.sendMessage(ShopMessage.getUnformattedMessage("creativeSelection", "disabled"), player);
@@ -315,7 +286,7 @@ public class CreativeSelectionListener implements Listener {
         if(playerDataMap.containsKey(player.getUniqueId())) {
             return;
         }
-        PlayerData data = new PlayerData(player, shopSignLocation, guiSearch);
+        PlayerData data = new PlayerData(player, shopSignLocation);
         playerDataMap.put(player.getUniqueId(), data);
 
         sendPlayerLockedMessages(player, data);
@@ -373,12 +344,7 @@ public class CreativeSelectionListener implements Listener {
         // display the floating text for the shop type, get the process
         ShopCreationProcess process = plugin.getMiscListener().getShopCreationProcess(player);
         if(process != null){
-            if(playerData.isGuiSearch()){
-                process.displayFloatingTextList("guiSearchSelection", "enter");
-            }
-            else {
-                process.displayFloatingTextList("creativeSelection", "enter");
-            }
+            process.displayFloatingTextList("creativeSelection", "enter");
         }
     }
 

@@ -13,15 +13,15 @@ import java.util.UUID;
 
 public class ListSearchResultsWindow extends ShopGuiWindow {
 
-    private ItemStack searchItem;
+    private final String keyword;
 
-    public ListSearchResultsWindow(UUID player, ItemStack searchItem){
+    public ListSearchResultsWindow(UUID player, String keyword){
         super(player);
 
         this.title = Shop.getPlugin().getGuiHandler().getTitle(ShopGuiHandler.GuiTitle.LIST_SEARCH_RESULTS);
 
         this.page = Bukkit.createInventory(null, INV_SIZE, this.title);
-        this.searchItem = searchItem;
+        this.keyword = keyword;
         initInvContents();
     }
 
@@ -33,8 +33,18 @@ public class ListSearchResultsWindow extends ShopGuiWindow {
         makeMenuBarUpper();
         makeMenuBarLower();
 
-        List<AbstractShop> shops = Shop.getPlugin().getShopHandler().getShopsByItem(this.searchItem);
+        List<AbstractShop> shops = Shop.getPlugin().getShopHandler().getShopsByKeyword(this.keyword);
         Collections.sort(shops, new ComparatorShopType());
+
+        //no matches: show a single (non-interactive) label icon in the first body slot
+        if(shops.isEmpty()){
+            ItemStack noResultsIcon = Shop.getPlugin().getGuiHandler().getIcon(ShopGuiHandler.GuiIcon.SEARCH_NO_RESULTS, null, null);
+            if(noResultsIcon != null){
+                this.addIcon(noResultsIcon);
+            }
+            page.setItem(53, null);
+            return;
+        }
 
         int startIndex = pageIndex * 36; //36 items is a full page in the inventory
         ItemStack icon;
@@ -58,4 +68,3 @@ public class ListSearchResultsWindow extends ShopGuiWindow {
         }
     }
 }
-

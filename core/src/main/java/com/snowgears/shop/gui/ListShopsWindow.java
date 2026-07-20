@@ -137,7 +137,7 @@ public class ListShopsWindow extends ShopGuiWindow {
         page.setItem(6, filterStockIcon);
 
         //search icon
-        if(Shop.getPlugin().allowCreativeSelection()) {
+        if(Shop.getPlugin().getGuiHandler().canUseSearch(this.getPlayer())) {
             ItemStack searchIcon = Shop.getPlugin().getGuiHandler().getIcon(ShopGuiHandler.GuiIcon.HOME_SEARCH, null, null);
             page.setItem(8, searchIcon);
         }

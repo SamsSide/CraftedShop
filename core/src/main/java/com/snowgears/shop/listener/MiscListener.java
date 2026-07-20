@@ -291,7 +291,7 @@ public class MiscListener implements Listener {
                             return;
                         }
                         if (currentProcess != null && currentProcess.getStep() == ShopCreationProcess.ChatCreationStep.BARTER_ITEM) {   
-                            plugin.getCreativeSelectionListener().putPlayerInCreativeSelection(player, clicked.getLocation(), false);
+                            plugin.getCreativeSelectionListener().putPlayerInCreativeSelection(player, clicked.getLocation());
                             return;
                         }
                         else if (currentProcess == null && player.isSneaking()){
@@ -310,7 +310,7 @@ public class MiscListener implements Listener {
                             playerChatCreationSteps.put(player.getUniqueId(), process);
                             lastChatCreation.put(player.getUniqueId(), new Date().getTime());
                             process.markInteracted();
-                            plugin.getCreativeSelectionListener().putPlayerInCreativeSelection(player, clicked.getLocation(), false);
+                            plugin.getCreativeSelectionListener().putPlayerInCreativeSelection(player, clicked.getLocation());
                         }
                     }
                     return;

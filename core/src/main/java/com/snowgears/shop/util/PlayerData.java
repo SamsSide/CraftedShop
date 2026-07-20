@@ -17,29 +17,26 @@ public class PlayerData {
     private UUID playerUUID;
     private Location shopSignLocation;
     private GameMode oldGameMode;
-    private boolean guiSearch;
     private boolean allowFlight;
     private boolean isFlying;
     private long lastMessageTime;
-    
-    public PlayerData(Player player, Location shopSignLocation, boolean guiSearch) {
+
+    public PlayerData(Player player, Location shopSignLocation) {
         this.playerUUID = player.getUniqueId();
         this.shopSignLocation = shopSignLocation;
         this.oldGameMode = player.getGameMode();
-        this.guiSearch = guiSearch;
         this.allowFlight = player.getAllowFlight();
         this.isFlying = player.isFlying();
         this.lastMessageTime = 0;
         saveToFile();
     }
 
-    private PlayerData(UUID playerUUID, GameMode oldGameMode, Location shopSignLocation, boolean allowFlight, boolean isFlying, boolean guiSearch) {
+    private PlayerData(UUID playerUUID, GameMode oldGameMode, Location shopSignLocation, boolean allowFlight, boolean isFlying) {
         this.playerUUID = playerUUID;
         this.oldGameMode = oldGameMode;
         this.shopSignLocation = shopSignLocation;
         this.allowFlight = allowFlight;
         this.isFlying = isFlying;
-        this.guiSearch = guiSearch;
     }
 
     private void saveToFile(){
@@ -61,7 +58,6 @@ public class PlayerData {
             config.set("player.shopSignLocation", locationToString(this.shopSignLocation));
             config.set("player.allowFlight", allowFlight);
             config.set("player.isFlying", isFlying);
-            config.set("player.guiSearch", guiSearch);
             config.save(playerDataFile);
         } catch(Exception e){
             e.printStackTrace();
@@ -88,9 +84,8 @@ public class PlayerData {
             Location signLoc = locationFromString(config.getString("player.shopSignLocation"));
             boolean allowFlight = config.getBoolean("player.allowFlight");
             boolean isFlying = config.getBoolean("player.isFlying");
-            boolean guiSearch = config.getBoolean("player.guiSearch");
 
-            PlayerData data = new PlayerData(uuid, gamemode, signLoc, allowFlight, isFlying, guiSearch);
+            PlayerData data = new PlayerData(uuid, gamemode, signLoc, allowFlight, isFlying);
             return data;
         }
         return null;
@@ -144,10 +139,6 @@ public class PlayerData {
 
     public GameMode getOldGameMode() {
         return oldGameMode;
-    }
-
-    public boolean isGuiSearch(){
-        return guiSearch;
     }
 
     public long getLastMessageTime() {

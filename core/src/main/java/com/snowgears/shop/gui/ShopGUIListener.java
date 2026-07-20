@@ -136,13 +136,7 @@ public class ShopGUIListener implements Listener {
                             return;
                         }
                         else if(searchIcon != null && clicked.getType() == searchIcon.getType()){
-                            plugin.getGuiHandler().closeWindow(player);
-                            plugin.getCreativeSelectionListener().putPlayerInCreativeSelection(player, player.getLocation(), true);
-
-                            for(String message : ShopMessage.getUnformattedMessageList("guiSearchSelection", "prompt")){
-                                if(message != null && !message.isEmpty())
-                                    ShopMessage.sendMessage(message, player);
-                            }
+                            plugin.getGuiHandler().openAnvilSearch(player, window);
                             return;
                         }
                         else if(clicked.getType() == settingsIcon.getType()){
@@ -312,15 +306,9 @@ public class ShopGUIListener implements Listener {
 
                             ItemStack searchIcon = plugin.getGuiHandler().getIcon(ShopGuiHandler.GuiIcon.HOME_SEARCH, null, null);
 
-                            //if they click the search icon, close current window and give instruction for searching
+                            //if they click the search icon, open the anvil keyword search
                             if(searchIcon != null && clicked.getType() == searchIcon.getType()){
-                                plugin.getGuiHandler().closeWindow(player);
-                                plugin.getCreativeSelectionListener().putPlayerInCreativeSelection(player, player.getLocation(), true);
-
-                                for(String message : ShopMessage.getUnformattedMessageList("guiSearchSelection", "prompt")){
-                                    if(message != null && !message.isEmpty())
-                                        ShopMessage.sendMessage(message, player);
-                                }
+                                plugin.getGuiHandler().openAnvilSearch(player, window);
                                 return;
                             }
 
@@ -419,12 +407,6 @@ public class ShopGUIListener implements Listener {
                         plugin.getGuiHandler().closeWindow(player);
                         Bukkit.getServer().dispatchCommand(player, command);
                         return;
-                    }
-                    else if(window instanceof SearchWindow){
-                        if(window.hasPrevWindow()){
-                            plugin.getGuiHandler().setWindow(player, window.prevWindow);
-                            return;
-                        }
                     }
                 }
             }

@@ -8,6 +8,7 @@ import com.snowgears.shop.shop.ComboShop;
 import com.snowgears.shop.shop.ShopType;
 import com.snowgears.shop.util.DisplayUtil;
 import com.snowgears.shop.util.ItemListType;
+import com.snowgears.shop.util.ItemNameUtil;
 import com.snowgears.shop.util.PlayerNameCache;
 import com.snowgears.shop.util.ShopLogger;
 import com.snowgears.shop.util.UtilMethods;
@@ -97,61 +98,27 @@ public class ShopHandler {
     }
 
     private boolean initDisplayClass(){
-        String packageName = plugin.getServer().getClass().getPackage().getName();
-
-        // Check if we are on a Paper 1.20.6+ server, or if we are running Spigot v1.20.6 or later :)
-        // Now that our new Display class purely uses Class loading to get the appropriate class, we don't
-        // need to load a specific revision version class (unless we are old)
-        if (packageName.equals("org.bukkit.craftbukkit") || plugin.getNmsBullshitHandler().getServerVersion() >= 120.6D) {
-            // We are on a newer version that does not relocate CB classes, load the default display package
-            try {
-                Shop.getPlugin().getLogger().info("Using item display handler - com.snowgears.shop.display.Display");
-                final Class<?> clazz = Class.forName("com.snowgears.shop.display.Display");
-                if (AbstractDisplay.class.isAssignableFrom(clazz)) {
-                    this.displayClass = clazz;
-                    return true;
-                }
-            } catch (final Exception e) {
-                Shop.getPlugin().getLogger().severe("Error while loading 'com.snowgears.shop.display.Display'. " + e.getMessage());
-                e.printStackTrace();
-                disableDisplayClass();
-                return false;
-            } catch (Error e) {
-                Shop.getPlugin().getLogger().severe("Error while loading 'com.snowgears.shop.display.Display'. " + e.getMessage());
-                e.printStackTrace();
-                disableDisplayClass();
-                return false;
-            }
-            return false;
-        } else {
-            // We are still on an older version, so go ahead
-            String nmsVersion = packageName.substring(packageName.lastIndexOf('.') + 1);
-
-            // MockBukkit testing does not support NMS, so we need to just return early
-            if (plugin.isMockBukkit()) {
-                disableDisplayClass();
-                return false;
-            }
-
-            try {
-                Shop.getPlugin().getLogger().info( "Minecraft version is old or Spigot, watch out for bugs!");
-                Shop.getPlugin().getLogger().info("Using display class - com.snowgears.shop.display.Display_" + nmsVersion);
-                final Class<?> clazz = Class.forName("com.snowgears.shop.display.Display_" + nmsVersion);
-                if (AbstractDisplay.class.isAssignableFrom(clazz)) {
-                    this.displayClass = clazz;
-                    return true;
-                }
-            } catch (final Error | Exception e) {
-                Shop.getPlugin().getLogger().severe("Error while loading com.snowgears.shop.display.Display_" + nmsVersion + " " + e.getMessage());
-                e.printStackTrace();
-                disableDisplayClass();
-                return false;
-            }
-            
-            Shop.getPlugin().getLogger().severe("Unknown issue hooking into Minecraft Packet Classes, disabling display features.");
+        // MockBukkit testing does not support NMS, so we need to just return early
+        if (plugin.isMockBukkit()) {
             disableDisplayClass();
             return false;
         }
+
+        // This plugin only supports MC 1.21.11+, so the single modern Display class is always used.
+        try {
+            Shop.getPlugin().getLogger().info("Using item display handler - com.snowgears.shop.display.Display");
+            final Class<?> clazz = Class.forName("com.snowgears.shop.display.Display");
+            if (AbstractDisplay.class.isAssignableFrom(clazz)) {
+                this.displayClass = clazz;
+                return true;
+            }
+        } catch (final Error | Exception e) {
+            Shop.getPlugin().getLogger().severe("Error while loading 'com.snowgears.shop.display.Display'. " + e.getMessage());
+            e.printStackTrace();
+            disableDisplayClass();
+            return false;
+        }
+        return false;
     }
 
     public AbstractDisplay createDisplay(Location loc){
@@ -166,6 +133,16 @@ public class ShopHandler {
 
     public AbstractShop getShop(Location loc) {
         return allShops.get(loc);
+    }
+
+    public AbstractShop getShopById(UUID id) {
+        if (id == null)
+            return null;
+        for (AbstractShop shop : allShops.values()) {
+            if (id.equals(shop.getId()))
+                return shop;
+        }
+        return null;
     }
 
     public AbstractShop getShopByChest(Block shopChest) {
@@ -368,13 +345,55 @@ public class ShopHandler {
         return needToBeSaved;
     }
 
-    public List<AbstractShop> getShopsByItem(ItemStack itemStack){
+    /**
+     * Finds shops matching a search keyword with a case-insensitive substring match against:
+     * the sold item's custom display name (colour-stripped), the sold item's localised/material
+     * name, or the shop owner's name. Runs over the loaded shops in memory.
+     */
+    public List<AbstractShop> getShopsByKeyword(String keyword){
         List<AbstractShop> shops = new ArrayList<>();
+        if(keyword == null || keyword.trim().isEmpty())
+            return shops;
+
+        String lowerKeyword = keyword.trim().toLowerCase();
+        ItemNameUtil itemNameUtil = plugin.getItemNameUtil();
+
         for(AbstractShop shop : allShops.values()){
-            if(shop.getItemStack() != null && shop.getItemStack().getType() == itemStack.getType())
+            ItemStack soldItem = shop.getItemStack();
+            if(soldItem != null){
+                //custom display name (colour-stripped), if the item has one
+                ItemMeta meta = soldItem.getItemMeta();
+                if(meta != null && meta.getDisplayName() != null && !meta.getDisplayName().isEmpty()){
+                    String displayName = ChatColor.stripColor(meta.getDisplayName());
+                    if(displayName != null && displayName.toLowerCase().contains(lowerKeyword)){
+                        shops.add(shop);
+                        continue;
+                    }
+                }
+
+                //localised/material name (e.g. "diamond sword" matches DIAMOND_SWORD)
+                try {
+                    String localisedName = ChatColor.stripColor(itemNameUtil.getName(soldItem).toPlainText());
+                    if(localisedName != null && localisedName.toLowerCase().contains(lowerKeyword)){
+                        shops.add(shop);
+                        continue;
+                    }
+                } catch (Error | Exception e) {
+                    //translation lookup unavailable (e.g. in tests) - the raw material name below still matches
+                }
+                //fall back to the raw material name so keywords work even if the localised name differs
+                String materialName = soldItem.getType().name().replace("_", " ").toLowerCase();
+                if(materialName.contains(lowerKeyword)){
+                    shops.add(shop);
+                    continue;
+                }
+            }
+
+            //shop owner's name
+            String ownerName = shop.getOwnerName();
+            if(ownerName != null && ownerName.toLowerCase().contains(lowerKeyword)){
                 shops.add(shop);
-            else if(shop.getSecondaryItemStack() != null && shop.getSecondaryItemStack().getType() == itemStack.getType())
-                shops.add(shop);
+            }
         }
         return shops;
     }

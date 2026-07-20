@@ -8,6 +8,7 @@ import com.snowgears.shop.util.PlayerSettings;
 import com.snowgears.shop.util.ShopMessage;
 import com.snowgears.shop.util.UtilMethods;
 import net.md_5.bungee.api.ChatColor;
+import net.wesjd.anvilgui.AnvilGUI;
 import org.bukkit.Material;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -21,6 +22,7 @@ import org.bukkit.persistence.PersistentDataType;
 import java.io.File;
 import java.io.IOException;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
 public class ShopGuiHandler {
@@ -34,11 +36,12 @@ public class ShopGuiHandler {
         LIST_SHOP, LIST_PLAYER, LIST_PLAYER_ADMIN,
         SETTINGS_NOTIFY_OWNER_ON, SETTINGS_NOTIFY_OWNER_OFF, SETTINGS_NOTIFY_USER_ON, SETTINGS_NOTIFY_USER_OFF, SETTINGS_NOTIFY_STOCK_ON, SETTINGS_NOTIFY_STOCK_OFF,
         COMMANDS_CURRENCY, COMMANDS_SET_CURRENCY, COMMANDS_SET_GAMBLE, COMMANDS_REFRESH_DISPLAYS, COMMANDS_RELOAD, COMMANDS_ITEMLIST_ALLOW_ADD, COMMANDS_ITEMLIST_ALLOW_REMOVE, COMMANDS_ITEMLIST_DENY_ADD, COMMANDS_ITEMLIST_DENY_REMOVE,
-        ALL_SHOP_ICON, ALL_PLAYER_ICON, ALL_ADMIN_ICON
+        ALL_SHOP_ICON, ALL_PLAYER_ICON, ALL_ADMIN_ICON,
+        SEARCH_INPUT, SEARCH_NO_RESULTS
     }
 
     public enum GuiTitle {
-        HOME, LIST_PLAYERS, LIST_SHOPS, SETTINGS, COMMANDS, LIST_SEARCH_RESULTS
+        HOME, LIST_PLAYERS, LIST_SHOPS, SETTINGS, COMMANDS, LIST_SEARCH_RESULTS, SEARCH
 
     }
 
@@ -148,54 +151,178 @@ public class ShopGuiHandler {
         );
     }
 
+    /**
+     * Gets the cached settings for a player, loading them from file (or creating defaults) on demand.
+     * Works for offline players too, so trust checks function while the owner is offline.
+     */
+    public PlayerSettings getPlayerSettings(UUID playerUUID){
+        PlayerSettings settings = playerSettings.get(playerUUID);
+        if(settings != null)
+            return settings;
+
+        settings = PlayerSettings.loadFromFile(playerUUID);
+        if(settings == null)
+            settings = new PlayerSettings(playerUUID);
+
+        playerSettings.put(playerUUID, settings);
+        return settings;
+    }
+
+    /**
+     * Checks whether the given owner trusts the given player with shop chest access.
+     * The check happens per call (never cached per session), so untrusting takes effect
+     * on the next chest open.
+     */
+    public boolean isTrustedBy(UUID ownerUUID, UUID playerUUID){
+        if(ownerUUID == null || playerUUID == null)
+            return false;
+        return getPlayerSettings(ownerUUID).isTrusted(playerUUID);
+    }
+
     public GuiIcon getIconFromOption(Player player, PlayerSettings.Option option){
         return getIconFromOption(player.getUniqueId(), option);
     }
 
     public GuiIcon getIconFromOption(UUID playerUUID, PlayerSettings.Option option){
-        if(playerSettings.get(playerUUID) != null){
-            PlayerSettings settings = playerSettings.get(playerUUID);
-            return settings.getGuiIcon(option);
-        }
-
-        PlayerSettings settings = PlayerSettings.loadFromFile(playerUUID);
-        if(settings == null)
-            settings = new PlayerSettings(playerUUID);
-
-        playerSettings.put(playerUUID, settings);
-        return settings.getGuiIcon(option);
+        return getPlayerSettings(playerUUID).getGuiIcon(option);
     }
 
     public void setIconForOption(Player player, PlayerSettings.Option option, GuiIcon guiIcon){
-        PlayerSettings settings;
-
-        if(playerSettings.get(player.getUniqueId()) != null){
-            settings = playerSettings.get(player.getUniqueId());
-        }
-        else {
-            settings = PlayerSettings.loadFromFile(player);
-            if (settings == null)
-                settings = new PlayerSettings(player);
-        }
-
-        settings.setOption(option, guiIcon);
-        playerSettings.put(player.getUniqueId(), settings);
+        getPlayerSettings(player.getUniqueId()).setOption(option, guiIcon);
     }
 
     public void toggleNotificationSetting(Player player, PlayerSettings.Option option){
-        PlayerSettings settings;
+        getPlayerSettings(player.getUniqueId()).toggleNotification(option);
+    }
 
-        if(playerSettings.get(player.getUniqueId()) != null){
-            settings = playerSettings.get(player.getUniqueId());
-        }
-        else {
-            settings = PlayerSettings.loadFromFile(player);
-            if (settings == null)
-                settings = new PlayerSettings(player);
+    /**
+     * Checks whether a player is allowed to use the keyword search feature.
+     * Follows the plugin's existing permission model: when permissions are disabled
+     * everyone may search; otherwise the shop.search node (default: true) is required.
+     */
+    public boolean canUseSearch(Player player){
+        if(player == null)
+            return false;
+        return !plugin.usePerms() || player.hasPermission("shop.search");
+    }
+
+    /**
+     * Opens the anvil keyword-search input for a player.
+     *
+     * @param returnWindow the GUI window the player searched from (used for back navigation), or null
+     *                     when the search was started from a command
+     */
+    public void openAnvilSearch(Player player, ShopGuiWindow returnWindow){
+        if(!canUseSearch(player)){
+            ShopMessage.sendMessage("command", "not_authorized", player, null);
+            return;
         }
 
-        settings.toggleNotification(option);
-        playerSettings.put(player.getUniqueId(), settings);
+        //the GUI window tracking is no longer valid once the anvil takes over the screen
+        closeWindow(player);
+
+        String title = getTitle(GuiTitle.SEARCH);
+        if(title == null)
+            title = "Search Shops";
+
+        ItemStack inputIcon = getIcon(GuiIcon.SEARCH_INPUT, null, null);
+        if(inputIcon == null)
+            inputIcon = new ItemStack(Material.PAPER);
+        else
+            inputIcon = inputIcon.clone();
+
+        String placeholder = "keyword...";
+        if(inputIcon.getItemMeta() != null && inputIcon.getItemMeta().getDisplayName() != null && !inputIcon.getItemMeta().getDisplayName().isEmpty())
+            placeholder = ChatColor.stripColor(inputIcon.getItemMeta().getDisplayName());
+        final String placeholderText = placeholder;
+
+        //tracks whether the anvil was closed by a confirmed search (so onClose does not reopen the old window)
+        final AtomicBoolean searchConfirmed = new AtomicBoolean(false);
+
+        try {
+            AnvilGUI.Builder builder = new AnvilGUI.Builder()
+                    .plugin(plugin)
+                    .title(title)
+                    .itemLeft(inputIcon)
+                    .text(placeholderText)
+                    .onClick((slot, stateSnapshot) -> {
+                        if (slot != AnvilGUI.Slot.OUTPUT) {
+                            return Collections.emptyList();
+                        }
+                        String keyword = cleanSearchKeyword(stateSnapshot.getText());
+                        if (keyword.isEmpty()) {
+                            //empty or whitespace-only input: keep the anvil open with the placeholder, no error spam
+                            return Collections.singletonList(AnvilGUI.ResponseAction.replaceInputText(placeholderText));
+                        }
+                        searchConfirmed.set(true);
+                        return Arrays.asList(
+                                AnvilGUI.ResponseAction.close(),
+                                AnvilGUI.ResponseAction.run(() ->
+                                        plugin.getFoliaLib().getScheduler().runAtEntity(player, task ->
+                                                openSearchResults(player, keyword, returnWindow)))
+                        );
+                    })
+                    .onClose(stateSnapshot -> {
+                        //closed without confirming a search: return to the window the player came from
+                        if (!searchConfirmed.get() && returnWindow != null) {
+                            plugin.getFoliaLib().getScheduler().runAtEntity(player, task -> {
+                                if (player.isOnline()) {
+                                    setWindow(player, returnWindow);
+                                }
+                            });
+                        }
+                    });
+
+            //this may be called from inside an InventoryClickEvent, so open the anvil on the next tick
+            plugin.getFoliaLib().getScheduler().runAtEntity(player, task -> {
+                if (!player.isOnline()) return;
+                try {
+                    builder.open(player);
+                } catch (Error | Exception e) {
+                    plugin.getLogger().warning("Unable to open the anvil search GUI: " + e.getMessage());
+                }
+            });
+        } catch (Error | Exception e) {
+            //AnvilGUI could not open (e.g. unsupported server implementation) - fail gracefully
+            plugin.getLogger().warning("Unable to open the anvil search GUI: " + e.getMessage());
+            plugin.getLogger().debug("Anvil search open failure", e instanceof Exception ? (Exception) e : new Exception(e));
+        }
+    }
+
+    /**
+     * Opens the search results window for the given keyword.
+     *
+     * @param returnWindow the window the results' back button should return to, or null for none
+     */
+    public void openSearchResults(Player player, String keyword, ShopGuiWindow returnWindow){
+        if(!canUseSearch(player)){
+            ShopMessage.sendMessage("command", "not_authorized", player, null);
+            return;
+        }
+        String cleaned = cleanSearchKeyword(keyword);
+        if(cleaned.isEmpty())
+            return;
+
+        ListSearchResultsWindow resultsWindow = new ListSearchResultsWindow(player.getUniqueId(), cleaned);
+        if(returnWindow != null)
+            resultsWindow.setPrevWindow(returnWindow);
+        setWindow(player, resultsWindow);
+    }
+
+    /**
+     * Normalizes a raw search keyword: strips colour codes, trims whitespace and caps the length at 50.
+     * Returns an empty string when nothing searchable remains.
+     */
+    public static String cleanSearchKeyword(String raw){
+        if(raw == null)
+            return "";
+        String cleaned = ChatColor.stripColor(ChatColor.translateAlternateColorCodes('&', raw));
+        if(cleaned == null)
+            return "";
+        cleaned = cleaned.trim();
+        if(cleaned.length() > 50)
+            cleaned = cleaned.substring(0, 50).trim();
+        return cleaned;
     }
 
     public ItemStack getIcon(GuiIcon iconEnum, UUID playerUUID, AbstractShop shop){
@@ -258,9 +385,6 @@ public class ShopGuiHandler {
 
         //load all icons next
         for(GuiIcon iconEnum : GuiIcon.values()) {
-            // If creative selection is disabled then disable the search icon
-            if (!plugin.allowCreativeSelection() && iconEnum == GuiIcon.HOME_SEARCH) { continue; }
-
             boolean translateColors = true;
             if(iconEnum == GuiIcon.ALL_SHOP_ICON || iconEnum == GuiIcon.ALL_PLAYER_ICON)
                 translateColors = false;

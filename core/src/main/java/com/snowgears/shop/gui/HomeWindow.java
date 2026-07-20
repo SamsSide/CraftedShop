@@ -32,8 +32,10 @@ public class HomeWindow extends ShopGuiWindow {
         ItemStack searchIcon = Shop.getPlugin().getGuiHandler().getIcon(ShopGuiHandler.GuiIcon.HOME_SEARCH, null, null);
         ItemStack settingsIcon = Shop.getPlugin().getGuiHandler().getIcon(ShopGuiHandler.GuiIcon.HOME_SETTINGS, null, null);
 
+        boolean canSearch = Shop.getPlugin().getGuiHandler().canUseSearch(this.getPlayer());
+
         //if search icon is not allowed, rearrange other icons so they look nice
-        if(!Shop.getPlugin().allowCreativeSelection()){
+        if(!canSearch){
             listAllShopIconSlot = 20;
             listOwnShopIconSlot = 21;
             listPlayersIconSlot = 22;
@@ -43,8 +45,8 @@ public class HomeWindow extends ShopGuiWindow {
         page.setItem(listAllShopIconSlot, listShopsIcon);
         page.setItem(listOwnShopIconSlot, listOwnShopsIcon);
         page.setItem(listPlayersIconSlot, listPlayersIcon);
-        //only put search icon on page if creative selection is allowed
-        if(Shop.getPlugin().allowCreativeSelection()){
+        //only put search icon on page if the player is allowed to search
+        if(canSearch){
             page.setItem(searchIconSlot, searchIcon);
         }
         page.setItem(settingsIconSlot, settingsIcon);
