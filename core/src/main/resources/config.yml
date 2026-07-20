@@ -26,6 +26,11 @@ commandAlias: shop
 # Set this to 0 to never auto-delete a player's shops #
 deletePlayerShopsAfterXHoursOffline: 0
 
+# The maximum number of players a player can add to their trusted list with /shop trust #
+# Trusted players can open (put items in / take items out of) all of the trusting player's shop chests #
+# Set this to 0 to allow unlimited trusted players #
+trustLimit: 10
+
 # =================================================================== #
 #                      CURRENCY AND ECONOMY                           #
 # =================================================================== #
@@ -240,6 +245,7 @@ enabledContainers:
 # Database logging for player Shop Actions & Transactions #
 # Required for Offline Purchase Notifications to be sent, default enabled with FILE database #
 # Also helpful if you want to keep an eye out for cheaters that abuse Shop bugs so that you can take action. #
+# Also required for the /shop history admin commands. #
 #
 # It will track:
 # * Anytime a player performs a Shop action (see `actionMappings`). Tracks timestamp, shop, player, action performed, and transaction id.
@@ -248,17 +254,12 @@ logging:
    # options for database `type` are:
    # - 'OFF': Disables database logging and offline purchase notifications
    # - 'FILE': (Default) Uses a File based H2 database for tracking purchases, requires no extra setup
-   # - 'MYSQL': Uses a remote MYSQL Database to manage purchase tracking
-   # - 'MARIADB': Uses a remote MARIADB Database to manage purchase tracking
    type: "FILE"
-   serverName: "127.0.0.1"
    databaseName: "shopdb"
-   port: 3306
-   user: "shop"
-   password: "mysecurepassword"
-   # properties are only used on a 'MYSQL' type for now, you shouldn't need to touch this normally
-   properties:
-      - "useSSL=false"
+   # How many days of transaction history to keep in the database.
+   # Rows older than this are purged automatically (once every 24 hours).
+   # Set to 0 to keep history forever (the database will grow indefinitely).
+   retentionDays: 90
 
 # Logging must be enabled for purchase notifications to appear!
 # Check chatConfig.yml to customize the offline purchase notification message #

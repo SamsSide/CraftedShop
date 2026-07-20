@@ -9,6 +9,7 @@ import com.zaxxer.hikari.HikariDataSource;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.OfflinePlayer;
+import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -18,12 +19,16 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.sql.*;
+import java.text.SimpleDateFormat;
 import java.util.*;
 import java.util.Date;
+import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 import java.util.stream.Collectors;
 
 public class LogHandler {
+
+    private static final long PURGE_PERIOD_TICKS = 20L * 60L * 60L * 24L; // 24 hours
 
     private Shop plugin;
 
@@ -31,8 +36,11 @@ public class LogHandler {
 
     private boolean enabled;
 
+    private int retentionDays;
+
     public LogHandler(Shop plugin, YamlConfiguration shopConfig){
         this.plugin = plugin;
+        this.retentionDays = Math.max(0, shopConfig.getInt("logging.retentionDays", 90));
         // Setup database connection and check if we should enable database logging
         try {
             startup(shopConfig);
@@ -73,75 +81,96 @@ public class LogHandler {
 
         plugin.getLogger().notice("Shop Database Logging initialized successfully!");
         plugin.getLogger().helpful("Offline Purchase Notifications are Enabled!");
+
+        startRetentionPurgeTask();
+    }
+
+    /**
+     * Schedules the retention purge to run shortly after enable and then once every 24 hours.
+     * The purge itself always runs async and only deletes rows older than the configured cutoff.
+     */
+    private void startRetentionPurgeTask() {
+        if (retentionDays <= 0) {
+            plugin.getLogger().debug("Transaction log retention purge disabled (logging.retentionDays = 0, keeping history forever)");
+            return;
+        }
+        plugin.getLogger().debug("Transaction log retention set to " + retentionDays + " days, purge runs every 24 hours");
+        // Run once on enable, then repeat every 24 hours. MockBukkit does not implement
+        // async repeating timers, so the repeating task is skipped in the test environment.
+        plugin.getFoliaLib().getScheduler().runAsync(task -> purgeOldRows());
+        if (!plugin.isMockBukkit()) {
+            plugin.getFoliaLib().getScheduler().runTimerAsync(task -> purgeOldRows(), PURGE_PERIOD_TICKS, PURGE_PERIOD_TICKS);
+        }
+    }
+
+    /**
+     * Deletes shop_action rows older than the retention cutoff, then deletes shop_transaction
+     * rows that are no longer referenced by any shop_action row. Runs on the calling (async) thread.
+     */
+    private void purgeOldRows() {
+        if (!enabled || retentionDays <= 0) return;
+
+        Timestamp cutoff = new Timestamp(System.currentTimeMillis() - TimeUnit.DAYS.toMillis(retentionDays));
+        try (Connection conn = dataSource.getConnection()) {
+            int actionsPurged;
+            try (PreparedStatement stmt = conn.prepareStatement("DELETE FROM shop_action WHERE ts < ?;")) {
+                stmt.setTimestamp(1, cutoff);
+                actionsPurged = stmt.executeUpdate();
+            }
+
+            int transactionsPurged;
+            try (PreparedStatement stmt = conn.prepareStatement(
+                    "DELETE FROM shop_transaction WHERE NOT EXISTS (SELECT 1 FROM shop_action WHERE shop_action.transaction_id = shop_transaction.id);")) {
+                transactionsPurged = stmt.executeUpdate();
+            }
+
+            if (actionsPurged > 0 || transactionsPurged > 0) {
+                plugin.getLogger().notice("Transaction log retention purge removed " + actionsPurged + " action row(s) and "
+                        + transactionsPurged + " transaction row(s) older than " + retentionDays + " days.");
+            }
+        } catch (SQLException e) {
+            plugin.getLogger().log(Level.WARNING, "SQL error occurred while purging old transaction log rows.");
+            e.printStackTrace();
+        }
     }
 
     public void startup(YamlConfiguration shopConfig){
         String type = shopConfig.getString("logging.type");
-        String serverName = shopConfig.getString("logging.serverName");
         String databaseName = shopConfig.getString("logging.databaseName");
-        int port = shopConfig.getInt("logging.port");
-        String username = shopConfig.getString("logging.user");
-        String password = shopConfig.getString("logging.password");
 
-       List<String> connectionProperties = shopConfig.getStringList("logging.properties");
-
-        if(type.equalsIgnoreCase("OFF")) {
+        if(type == null || type.equalsIgnoreCase("OFF")) {
             this.enabled = false;
             return;
         }
 
-        plugin.getLogger().debug("Starting Database (" + type + ") connection to track purchases and Shop actions!");
-
-        if (type.equalsIgnoreCase("MYSQL")) {
-            dataSource = new HikariDataSource();
-
-            String jdbcURL = "jdbc:mysql://"+serverName+":"+port+"/"+databaseName;
-            for(String property : connectionProperties){
-                jdbcURL += "?"+property;
-            }
-
-            dataSource.setJdbcUrl(jdbcURL);
-            dataSource.setUsername(username);
-            dataSource.setPassword(password);
-            dataSource.setLeakDetectionThreshold(10000);
-            dataSource.setMaximumPoolSize(10);
-            dataSource.setMaxLifetime(600000);
-            dataSource.setPoolName("MYSQL");
+        // Remote databases are no longer supported - fall back to the local FILE database
+        // rather than silently disabling logging (which would also kill offline notifications).
+        if (type.equalsIgnoreCase("MYSQL") || type.equalsIgnoreCase("MARIADB")) {
+            plugin.getLogger().log(Level.WARNING, "Remote database logging (" + type.toUpperCase() + ") is no longer supported by this plugin.");
+            plugin.getLogger().log(Level.WARNING, "Falling back to the local FILE (H2) database. Please set `logging.type` to FILE in config.yml to silence this warning.");
+            type = "FILE";
         }
-        else if (type.equalsIgnoreCase("MARIADB")) {
-            HikariConfig config = new HikariConfig();
-            config.setDataSourceClassName("org.mariadb.jdbc.MariaDbDataSource");
-            config.addDataSourceProperty("serverName", serverName);
-            config.addDataSourceProperty("portNumber", port);
-            config.addDataSourceProperty("databaseName", databaseName);
-            config.addDataSourceProperty("user", username);
-            config.addDataSourceProperty("password", password);
-            config.setLeakDetectionThreshold(10000);
-            config.setMaximumPoolSize(10);
-            config.setMaxLifetime(600000);
-            config.setPoolName("MARIADB");
 
-            dataSource = new HikariDataSource(config);
-        }
-        else if (type.equalsIgnoreCase("FILE")) {
-            HikariConfig config = new HikariConfig();
-            config.setDriverClassName("org.h2.Driver");
-            String jdbcURL = "jdbc:h2:" + plugin.getDataFolder().getAbsolutePath() + "/data/" + databaseName + ";MODE=MySQL";
-            config.setJdbcUrl(jdbcURL);
-            config.setUsername(username != null ? username : "sa");
-            config.setPassword(password != null ? password : "");
-            config.setLeakDetectionThreshold(10000);
-            config.setMaximumPoolSize(10);
-            config.setMaxLifetime(600000);
-            config.setPoolName("FILE");
-
-            dataSource = new HikariDataSource(config);
-        }
-        else {
-            plugin.getLogger().log(Level.WARNING, "Unsupported database type! Please check your `config.yml` file! type: " + type);
+        if (!type.equalsIgnoreCase("FILE")) {
+            plugin.getLogger().log(Level.WARNING, "Unsupported database type! Please check your `config.yml` file! type: " + type + " (supported: OFF, FILE)");
             this.enabled = false;
             return;
         }
+
+        plugin.getLogger().debug("Starting Database (FILE) connection to track purchases and Shop actions!");
+
+        HikariConfig config = new HikariConfig();
+        config.setDriverClassName("org.h2.Driver");
+        String jdbcURL = "jdbc:h2:" + plugin.getDataFolder().getAbsolutePath() + "/data/" + databaseName + ";MODE=MySQL";
+        config.setJdbcUrl(jdbcURL);
+        config.setUsername("sa");
+        config.setPassword("");
+        config.setLeakDetectionThreshold(10000);
+        config.setMaximumPoolSize(10);
+        config.setMaxLifetime(600000);
+        config.setPoolName("FILE");
+
+        dataSource = new HikariDataSource(config);
 
         this.enabled = true;
     }
@@ -376,6 +405,193 @@ public class LogHandler {
                 offlineTransactions.setIsCalculating(false);
             }
         });
+    }
+
+    private static final int HISTORY_PAGE_SIZE = 8;
+    private static final String HISTORY_SELECT_COLUMNS =
+            "SELECT shop_action.ts, shop_action.player_uuid, shop_action.owner_uuid, shop_action.shop_world, shop_action.shop_x, shop_action.shop_y, shop_action.shop_z, "
+            + "shop_transaction.t_type, shop_transaction.price, shop_transaction.amount, shop_transaction.item "
+            + "FROM shop_action JOIN shop_transaction ON shop_action.transaction_id = shop_transaction.id "
+            + "WHERE shop_action.player_action = 'TRANSACT' AND ";
+    private static final String HISTORY_COUNT_COLUMNS =
+            "SELECT COUNT(*) FROM shop_action JOIN shop_transaction ON shop_action.transaction_id = shop_transaction.id "
+            + "WHERE shop_action.player_action = 'TRANSACT' AND ";
+
+    /**
+     * Shows paged transaction history for a player (as buyer/customer OR as shop owner), newest first.
+     */
+    public void queryHistoryByPlayer(CommandSender sender, UUID targetUUID, String targetName, int page) {
+        String where = "(shop_action.player_uuid = ? OR shop_action.owner_uuid = ?)";
+        List<String> params = Arrays.asList(targetUUID.toString(), targetUUID.toString());
+        queryHistory(sender, where, params, targetName, targetName, true, page);
+    }
+
+    /**
+     * Shows paged transaction history for a single shop, newest first.
+     */
+    public void queryHistoryByShop(CommandSender sender, UUID shopUUID, String targetLabel, int page) {
+        String where = "shop_action.shop_uuid = ?";
+        List<String> params = Collections.singletonList(shopUUID.toString());
+        queryHistory(sender, where, params, targetLabel, "shop " + shopUUID, false, page);
+    }
+
+    private void queryHistory(CommandSender sender, String whereClause, List<String> params,
+                              String targetLabel, String footerTargetArgs, boolean includeLocation, int requestedPage) {
+        if (!enabled) {
+            sendHistoryLine(sender, ShopMessage.getUnformattedMessage("history", "loggingDisabled"));
+            return;
+        }
+
+        final int safeRequestedPage = Math.max(1, requestedPage);
+
+        plugin.getFoliaLib().getScheduler().runAsync(task -> {
+            List<String> lines = new ArrayList<>();
+            try (Connection conn = dataSource.getConnection()) {
+
+                long totalRows = 0;
+                try (PreparedStatement countStmt = conn.prepareStatement(HISTORY_COUNT_COLUMNS + whereClause + ";")) {
+                    for (int i = 0; i < params.size(); i++) {
+                        countStmt.setString(i + 1, params.get(i));
+                    }
+                    try (ResultSet rs = countStmt.executeQuery()) {
+                        if (rs.next()) totalRows = rs.getLong(1);
+                    }
+                }
+
+                if (totalRows == 0) {
+                    sendHistoryLinesSync(sender, Collections.singletonList(ShopMessage.getUnformattedMessage("history", "noTransactions")));
+                    return;
+                }
+
+                int totalPages = (int) ((totalRows + HISTORY_PAGE_SIZE - 1) / HISTORY_PAGE_SIZE);
+                //clamp out-of-range pages to the nearest valid page
+                int page = Math.min(safeRequestedPage, totalPages);
+
+                String header = ShopMessage.getUnformattedMessage("history", "header");
+                if (header != null) {
+                    lines.add(header.replace("[target]", targetLabel)
+                            .replace("[page]", String.valueOf(page))
+                            .replace("[pages]", String.valueOf(totalPages)));
+                }
+
+                String entryFormat = ShopMessage.getUnformattedMessage("history", includeLocation ? "entryPlayer" : "entryShop");
+                SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm");
+
+                try (PreparedStatement stmt = conn.prepareStatement(
+                        HISTORY_SELECT_COLUMNS + whereClause + " ORDER BY shop_action.ts DESC LIMIT ? OFFSET ?;")) {
+                    int paramIndex = 1;
+                    for (String param : params) {
+                        stmt.setString(paramIndex++, param);
+                    }
+                    stmt.setInt(paramIndex++, HISTORY_PAGE_SIZE);
+                    stmt.setInt(paramIndex, (page - 1) * HISTORY_PAGE_SIZE);
+
+                    try (ResultSet rs = stmt.executeQuery()) {
+                        while (rs.next() && entryFormat != null) {
+                            lines.add(formatHistoryEntry(entryFormat, rs, dateFormat));
+                        }
+                    }
+                }
+
+                if (page < totalPages) {
+                    String footer = ShopMessage.getUnformattedMessage("history", "footer");
+                    if (footer != null) {
+                        String nextCommand = "/" + plugin.getCommandAlias() + " history " + footerTargetArgs + " " + (page + 1);
+                        lines.add(footer.replace("[next command]", nextCommand)
+                                .replace("[next page]", String.valueOf(page + 1)));
+                    }
+                }
+
+                sendHistoryLinesSync(sender, lines);
+            } catch (SQLException e) {
+                plugin.getLogger().log(Level.WARNING, "SQL error occurred while looking up shop history.");
+                e.printStackTrace();
+                sendHistoryLinesSync(sender, Collections.singletonList(ShopMessage.getUnformattedMessage("history", "error")));
+            }
+        });
+    }
+
+    private String formatHistoryEntry(String entryFormat, ResultSet rs, SimpleDateFormat dateFormat) throws SQLException {
+        Timestamp ts = rs.getTimestamp("ts");
+        String playerUUID = rs.getString("player_uuid");
+        String ownerUUID = rs.getString("owner_uuid");
+        String tType = rs.getString("t_type");
+        double price = rs.getDouble("price");
+        int amount = rs.getInt("amount");
+        String itemBase64 = rs.getString("item");
+
+        String playerName = resolveHistoryName(playerUUID);
+        String ownerName = resolveHistoryName(ownerUUID);
+
+        String action;
+        if (tType == null) tType = "";
+        switch (tType.trim().toUpperCase()) {
+            case "SELL":
+                action = ShopMessage.getUnformattedMessage("history", "actionBought");
+                break;
+            case "BUY":
+                action = ShopMessage.getUnformattedMessage("history", "actionSold");
+                break;
+            case "BARTER":
+                action = ShopMessage.getUnformattedMessage("history", "actionBartered");
+                break;
+            case "GAMBLE":
+                action = ShopMessage.getUnformattedMessage("history", "actionGambled");
+                break;
+            default:
+                action = tType.trim();
+                break;
+        }
+
+        String itemName = "?";
+        try {
+            ItemStack itemStack = UtilMethods.itemStackFromBase64(itemBase64);
+            if (itemStack != null) {
+                itemName = ChatColor.stripColor(new ItemNameUtil().getName(itemStack).toPlainText());
+            }
+        } catch (Error | Exception e) {
+            plugin.getLogger().debug("Unable to parse item from history row: " + e.getMessage());
+        }
+
+        return entryFormat
+                .replace("[date]", ts != null ? dateFormat.format(ts) : "?")
+                .replace("[player]", playerName)
+                .replace("[action]", action != null ? action : "")
+                .replace("[amount]", String.valueOf(amount))
+                .replace("[item]", itemName != null ? itemName : "?")
+                .replace("[price]", plugin.getPriceString(price, true))
+                .replace("[owner]", ownerName)
+                .replace("[world]", rs.getString("shop_world") != null ? rs.getString("shop_world") : "?")
+                .replace("[x]", String.valueOf(rs.getInt("shop_x")))
+                .replace("[y]", String.valueOf(rs.getInt("shop_y")))
+                .replace("[z]", String.valueOf(rs.getInt("shop_z")));
+    }
+
+    private String resolveHistoryName(String uuidString) {
+        if (uuidString == null || uuidString.isEmpty()) return "?";
+        if (uuidString.equalsIgnoreCase("admin")) return "admin";
+        try {
+            return PlayerNameCache.getName(UUID.fromString(uuidString));
+        } catch (IllegalArgumentException e) {
+            return uuidString;
+        }
+    }
+
+    private void sendHistoryLinesSync(CommandSender sender, List<String> lines) {
+        plugin.getFoliaLib().getScheduler().runNextTick(task -> {
+            for (String line : lines) {
+                sendHistoryLine(sender, line);
+            }
+        });
+    }
+
+    private void sendHistoryLine(CommandSender sender, String line) {
+        if (line == null || line.isEmpty()) return;
+        if (sender instanceof Player) {
+            ShopMessage.sendMessage(line, (Player) sender);
+        } else {
+            sender.sendMessage(ChatColor.translateAlternateColorCodes('&', line));
+        }
     }
 
     private void testDataSource() throws SQLException {

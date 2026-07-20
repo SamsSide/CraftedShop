@@ -23,3 +23,9 @@ CREATE TABLE IF NOT EXISTS shop_action
     transaction_id INTEGER,
     FOREIGN KEY (transaction_id) REFERENCES shop_transaction(id)
 );
+
+CREATE INDEX IF NOT EXISTS idx_shop_action_owner_ts ON shop_action(owner_uuid, ts);
+
+CREATE INDEX IF NOT EXISTS idx_shop_action_player_ts ON shop_action(player_uuid, ts);
+
+CREATE INDEX IF NOT EXISTS idx_shop_action_shop_ts ON shop_action(shop_uuid, ts);
