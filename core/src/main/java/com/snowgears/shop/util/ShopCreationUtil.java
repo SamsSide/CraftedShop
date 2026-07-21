@@ -112,6 +112,14 @@ public class ShopCreationUtil {
         String playerMessage = null;
         if(type == null)
             type = ShopType.SELL;
+
+        //block creation of disabled shop types for EVERYONE (ops included). Checked before the shop object,
+        //any economy charge or block/sign change, so a rejected creation has zero side effects.
+        if(!plugin.isShopTypeEnabled(type)){
+            ShopMessage.sendMessage("permission", "typeDisabled", player, null);
+            return null;
+        }
+
         final AbstractShop shop = AbstractShop.create(signBlock.getLocation(), player.getUniqueId(), pricePair.getPrice(), pricePair.getPriceCombo(), amount, isAdmin, type, signDirection);
         shop.setFakeSign(isFakeSign);
 
@@ -438,6 +446,11 @@ public class ShopCreationUtil {
                 ShopMessage.sendMessage("interactionIssue", "line3", player, null);
                 return -1;
             }
+        }
+        //combo price must never be negative (mirrors the < 0 rejection in getShopPrice / getShopPricePair)
+        if (priceCombo < 0) {
+            ShopMessage.sendMessage("interactionIssue", "line3", player, null);
+            return -1;
         }
         return priceCombo;
     }

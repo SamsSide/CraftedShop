@@ -11,9 +11,11 @@ import com.snowgears.shop.util.UtilMethods;
 import net.md_5.bungee.api.ChatColor;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.MenuType;
 import org.bukkit.inventory.view.AnvilView;
@@ -80,6 +82,26 @@ public class ShopGuiHandler {
             playerGuiWindows.remove(player.getUniqueId());
         }
         player.closeInventory();
+    }
+
+    /**
+     * Removes the player's tracked window when the inventory being closed is the one that window owns.
+     * <p>Intra-plugin navigation (back/forward/page) calls {@link #setWindow} which updates the map to the
+     * NEW window before the old inventory's close event fires, so the identity check below fails for those
+     * and the fresh entry is preserved. A genuine Esc-close matches and clears the stale entry, preventing
+     * the map leak and stale reconnect data.
+     */
+    public void clearWindowIfClosed(Player player, Inventory closedInventory){
+        ShopGuiWindow tracked = playerGuiWindows.get(player.getUniqueId());
+        if(tracked == null)
+            return;
+        if(closedInventory != null && closedInventory.equals(tracked.getInventory()))
+            playerGuiWindows.remove(player.getUniqueId());
+    }
+
+    /** Unconditionally drops the player's tracked window (used on quit so nothing stale survives a reconnect). */
+    public void clearWindow(UUID playerUUID){
+        playerGuiWindows.remove(playerUUID);
     }
 
     public void reloadPlayerHeadIcon(AbstractShop shop){
@@ -211,6 +233,25 @@ public class ShopGuiHandler {
         return !plugin.usePerms() || player.hasPermission("shop.search");
     }
 
+    /** The persistent-data key that flags the anvil-search prompt item as a non-item text-field placeholder. */
+    public NamespacedKey getSearchGhostKey(){
+        return new NamespacedKey(plugin, "search_ghost");
+    }
+
+    /**
+     * True when the given stack is the anvil-search prompt placeholder. Identity is determined ONLY by the
+     * {@code search_ghost} persistent-data flag, never by material, so a ghost is never mistaken for real loot.
+     */
+    public boolean isSearchGhost(ItemStack item){
+        if(item == null)
+            return false;
+        ItemMeta meta = item.getItemMeta();
+        if(meta == null)
+            return false;
+        Byte flag = meta.getPersistentDataContainer().get(getSearchGhostKey(), PersistentDataType.BYTE);
+        return flag != null && flag == (byte) 1;
+    }
+
     /**
      * Opens the anvil keyword-search input for a player.
      *
@@ -236,6 +277,13 @@ public class ShopGuiHandler {
             inputIcon = new ItemStack(Material.PAPER);
         else
             inputIcon = inputIcon.clone();
+        //tag the prompt item so it can never be treated as a real item, even if a click ever slips through.
+        //Identity is by this PDC flag only - never by material.
+        ItemMeta inputMeta = inputIcon.getItemMeta();
+        if(inputMeta != null){
+            inputMeta.getPersistentDataContainer().set(getSearchGhostKey(), PersistentDataType.BYTE, (byte) 1);
+            inputIcon.setItemMeta(inputMeta);
+        }
         final ItemStack finalInputIcon = inputIcon;
 
         //this may be called from inside an InventoryClickEvent, so open the anvil on the next tick

@@ -62,7 +62,7 @@ icons:
       back:
          type: "_iainternal:icon_back_orange"
          fallback: "BARRIER"
-         name: "&6ʙᴀᴄᴋ"
+         name: "&cʙᴀᴄᴋ"
          lore:
             - "&7Go back to previous window."
       close:

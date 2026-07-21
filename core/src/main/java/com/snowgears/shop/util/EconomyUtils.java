@@ -111,6 +111,8 @@ public class EconomyUtils {
                 EconomyResponse response = Shop.getPlugin().getEconomy().depositPlayer(player, amount);
                 if(response.transactionSuccess())
                     return true;
+                //a failed Vault deposit must NOT fall through into the EXPERIENCE case (which would grant XP)
+                return false;
             case EXPERIENCE:
                 Player onlinePlayer = player.getPlayer();
                 if (onlinePlayer != null) {

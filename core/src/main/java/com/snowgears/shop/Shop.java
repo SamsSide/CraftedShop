@@ -117,6 +117,7 @@ public class Shop extends JavaPlugin {
     private Economy econ = null;
     private List<Material> enabledContainers;
     private boolean inverseComboShops;
+    private EnumMap<ShopType, Boolean> shopTypeEnabled;
     private double creationCost;
     private double destructionCost;
     private double teleportCost;
@@ -469,6 +470,12 @@ public class Shop extends JavaPlugin {
         }
 
         inverseComboShops = config.getBoolean("inverseComboShops");
+
+        //load which shop types players are allowed to CREATE (each defaults to true / enabled when absent)
+        shopTypeEnabled = new EnumMap<>(ShopType.class);
+        for(ShopType shopType : ShopType.values()){
+            shopTypeEnabled.put(shopType, config.getBoolean("shopTypes." + shopType.toString(), true));
+        }
 
         creationCost = config.getDouble("creationCost");
         destructionCost = config.getDouble("destructionCost");
@@ -1172,6 +1179,16 @@ public class Shop extends JavaPlugin {
 
     public boolean inverseComboShops(){
         return inverseComboShops;
+    }
+
+    /**
+     * Whether players are allowed to CREATE the given shop type. Disabled types cannot be created by
+     * anyone (ops included); existing shops of that type are unaffected. Defaults to true if unset.
+     */
+    public boolean isShopTypeEnabled(ShopType type){
+        if(type == null || shopTypeEnabled == null)
+            return true;
+        return shopTypeEnabled.getOrDefault(type, true);
     }
 
     public double getCreationCost(){

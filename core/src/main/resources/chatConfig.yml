@@ -253,6 +253,7 @@ permission:
    destroyOther: "&cYou are not authorized to destroy other players shops."
    openOther: "&cYou are not authorized to open other players shops."
    buildLimit: "&cYou have already reached your build limit of [user amount]/[build limit] shops."
+   typeDisabled: "&cThat shop type is disabled on this server."
 
 hover:
    location:

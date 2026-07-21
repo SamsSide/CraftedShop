@@ -476,6 +476,15 @@ public abstract class AbstractShop {
         return isPerformingTransaction;
     }
 
+    /**
+     * Engages/releases the per-shop transaction lock. Used by the transaction engine to prevent a
+     * second transaction from interleaving with the item/currency swap. GambleShop also toggles this
+     * flag directly to hold the lock across its display-cycle task.
+     */
+    public void setPerformingTransaction(boolean performing){
+        this.isPerformingTransaction = performing;
+    }
+
     public String[] getSignLines() { return signLines; }
     public void updateSign() { this.updateSign(false); }
     public void updateSign(boolean forceUpdate) {

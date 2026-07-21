@@ -946,6 +946,7 @@ public class ShopMessage {
         messageMap.put("permission_destroyOther", chatConfig.getString("permission.destroyOther"));
         messageMap.put("permission_openOther", chatConfig.getString("permission.openOther"));
         messageMap.put("permission_buildLimit", chatConfig.getString("permission.buildLimit"));
+        messageMap.put("permission_typeDisabled", chatConfig.getString("permission.typeDisabled"));
 
         messageMap.put("creativeSelection_disabled", chatConfig.getString("creativeSelection.disabled"));
 

@@ -210,6 +210,16 @@ gui:
 # If this is set to false, LEFT side of combo shop signs will SELL items and RIGHT side will BUY items #
 inverseComboShops: false
 
+# Disable specific shop types so players cannot CREATE them.
+# Set a type to false to block creation of that type server-wide (ops included).
+# Existing shops of a disabled type are UNAFFECTED - they keep working and stay browsable.
+shopTypes:
+   sell: true
+   buy: true
+   barter: true
+   combo: true
+   gamble: true
+
 # Options:
 # NONE - all items can be listed in shops
 # DENY_LIST - all items except those defined in itemList.yml can be listed in shops

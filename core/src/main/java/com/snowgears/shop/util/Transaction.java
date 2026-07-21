@@ -107,8 +107,10 @@ public class Transaction {
     public void negotiatePurchase(int desiredAmount) {
         // Don't perform this processing if we are a gamble shop!
         if (shop.getType() == ShopType.GAMBLE) { return; }
-        // Handle free transactions
-        if (shop.getPrice() == 0) {
+        // Handle free transactions - test the price actually resolved for THIS side of the trade
+        // (originalPrice), not shop.getPrice() (the raw buy price). A combo shop with buy=0, sell=100
+        // resolves originalPrice=100 on the sell side, so it must not be treated as free.
+        if (this.originalPrice == 0) {
             this.price = 0;
             this.amountBeingSold = this.shop.getAmount();
             return;
@@ -140,7 +142,14 @@ public class Transaction {
     }
 
     // Verify there are no errors with the transaction, note, you must run negotiatePurchase before verifying!
+    // This public entry point fires the cancellable PlayerExchangeShopEvent exactly once per trade.
     public TransactionError verify() {
+        return this.verify(true);
+    }
+
+    // Internal verification. execute() re-checks with fireExchangeEvent=false so the cancellable
+    // PlayerExchangeShopEvent is never fired twice for a single successful transaction.
+    private TransactionError verify(boolean fireExchangeEvent) {
         // Check if the transaction has already been cancelled
         if (this.error == TransactionError.CANCELLED) { return this.error; }
 
@@ -197,12 +206,16 @@ public class Transaction {
             return this.setError(TransactionError.INSUFFICIENT_FUNDS_SHOP);
         }
 
-        // Check if any other plugins want to cancel the transaction
-        PlayerExchangeShopEvent e = new PlayerExchangeShopEvent(player, shop);
-        Bukkit.getPluginManager().callEvent(e);
-        if(e.isCancelled()) {
-            if (TX_DEBUG_LOGGING) { System.out.println("!!! CANCELLED because of plugin hooking into shop!"); }
-            return this.setError(TransactionError.CANCELLED);
+        // Check if any other plugins want to cancel the transaction.
+        // Only fire the cancellable event during the verify phase (not again inside execute()) so hooks
+        // see exactly one event per successful trade.
+        if (fireExchangeEvent) {
+            PlayerExchangeShopEvent e = new PlayerExchangeShopEvent(player, shop);
+            Bukkit.getPluginManager().callEvent(e);
+            if(e.isCancelled()) {
+                if (TX_DEBUG_LOGGING) { System.out.println("!!! CANCELLED because of plugin hooking into shop!"); }
+                return this.setError(TransactionError.CANCELLED);
+            }
         }
 
         // There were no errors, so we are good to proceed!
@@ -211,39 +224,70 @@ public class Transaction {
     }
 
     public TransactionError execute() {
-        // Check to see if we had any errors, you must do this before performing the transaction!
-        if (this.verify() != TransactionError.NONE) { return this.error; }
+        // Re-verify without re-firing the exchange event (the caller's verify() already fired it once).
+        if (this.verify(false) != TransactionError.NONE) { return this.error; }
 
         // Perform the transaction, we are fully verified, so we can just directly run through the transaction
         ItemStack itemSold = this.itemBeingSold.clone();
         itemSold.setAmount(this.amountBeingSold);
 
-        // Swap funds
-        boolean paymentSuccessful = this.buyer.deductFunds(this.price);
-        // Verify we took the funds from the buyer
-        if (!paymentSuccessful) {
-            if (this.buyer.isPlayer()) { return this.setError(TransactionError.INSUFFICIENT_FUNDS_PLAYER); }
-            else { return this.setError(TransactionError.INSUFFICIENT_FUNDS_SHOP); }
-        }
-        // Pay the seller the funds
-        this.seller.depositFunds(this.price);
+        final boolean isGamble = (shop.getType() == ShopType.GAMBLE);
 
-        // Swap Item
-        this.seller.deductItem(itemSold);
-        this.buyer.depositItem(itemSold);
+        // Engage the per-shop transaction lock for the whole swap so no concurrent transaction can
+        // interleave. For gamble shops the lock is handed off to the display-cycle task (which clears
+        // it later), so we must not release it here - releaseLock tracks that ownership.
+        shop.setPerformingTransaction(true);
+        boolean releaseLock = true;
+        try {
+            // Step 1: take payment from the buyer
+            if (!this.buyer.deductFunds(this.price)) {
+                if (this.buyer.isPlayer()) { return this.setError(TransactionError.INSUFFICIENT_FUNDS_PLAYER); }
+                return this.setError(TransactionError.INSUFFICIENT_FUNDS_SHOP);
+            }
 
-        // Special handling for Gamble shops!
-        if (shop.getType() == ShopType.GAMBLE) {
-            // Cycle display to show won item
-            if (shop instanceof GambleShop) { ((GambleShop) shop).shuffleGambleItem(player); }
-            // Exit early
+            // Step 2: pay the seller. On failure, roll back step 1 (refund the buyer).
+            if (!this.seller.depositFunds(this.price)) {
+                this.buyer.depositFunds(this.price);
+                if (this.seller.isPlayer()) { return this.setError(TransactionError.INVENTORY_FULL_PLAYER); }
+                return this.setError(TransactionError.INVENTORY_FULL_SHOP);
+            }
+
+            // Step 3: take the item from the seller. On failure, roll back the funds swap.
+            if (!this.seller.deductItem(itemSold)) {
+                this.seller.deductFunds(this.price); // reclaim what we just paid the seller
+                this.buyer.depositFunds(this.price); // refund the buyer
+                if (this.seller.isPlayer()) { return this.setError(TransactionError.INSUFFICIENT_FUNDS_PLAYER); }
+                return this.setError(TransactionError.INSUFFICIENT_FUNDS_SHOP);
+            }
+
+            // Step 4: give the item to the buyer. On failure, roll back everything.
+            if (!this.buyer.depositItem(itemSold)) {
+                this.seller.depositItem(itemSold); // return the item to the seller
+                this.seller.deductFunds(this.price); // reclaim what we paid the seller
+                this.buyer.depositFunds(this.price); // refund the buyer
+                if (this.buyer.isPlayer()) { return this.setError(TransactionError.INVENTORY_FULL_PLAYER); }
+                return this.setError(TransactionError.INVENTORY_FULL_SHOP);
+            }
+
+            // Special handling for Gamble shops!
+            if (isGamble) {
+                // Cycle display to show won item. shuffleGambleItem holds the lock and schedules its own
+                // release once the display cycle finishes, so don't release it in the finally below.
+                if (shop instanceof GambleShop) {
+                    ((GambleShop) shop).shuffleGambleItem(player);
+                    releaseLock = false;
+                }
+                // Exit early
+                return this.setError(TransactionError.NONE);
+            }
+
+            shop.updateStock();
+
+            // Successful!
             return this.setError(TransactionError.NONE);
+        } finally {
+            if (releaseLock) { shop.setPerformingTransaction(false); }
         }
-
-        shop.updateStock();
-
-        // Successful!
-        return this.setError(TransactionError.NONE);
     }
 
     public Player getPlayer() {

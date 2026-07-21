@@ -76,6 +76,22 @@ The Java-driven shop menus have been restyled to a deluxe look, all editable thr
 - **Click sounds:** clicking an interactive icon plays a configurable sound. Filler glass and empty slots are inert (no sound, no interaction).
 - **ItemsAdder soft-dependency:** an icon's `type:` may be **either** a vanilla `Material` name **or** an ItemsAdder namespaced id (contains a `:`, e.g. `_iainternal:icon_search`). Each such icon may also set a `fallback:` vanilla `Material`. When ItemsAdder is not installed (or an id can't be resolved), the icon renders from `fallback:` instead — the plugin runs fully without ItemsAdder. If neither resolves, a `BARRIER` is shown and a single warning is logged. The five nav icons (back, previous/next page, search, close) default to ItemsAdder ids with vanilla fallbacks. `/shop reload` re-resolves ItemsAdder ids and rebuilds the icon cache without a restart.
 
+### Disable Shop Types
+Server owners can stop players from **creating** specific shop types via a `shopTypes` block in `config.yml`:
+```yaml
+shopTypes:
+   sell: true
+   buy: true
+   barter: true
+   combo: true
+   gamble: true
+```
+- Set any type to `false` to block creation of that type **server-wide, for everyone including ops** (ops re-enable via config, not by bypassing).
+- **Existing shops of a disabled type are unaffected** — they keep buying/selling/restocking and stay browsable in the GUI. Only new creation is blocked.
+- All types default to `true` (enabled) on a fresh or upgraded config, so behaviour is unchanged until you opt in.
+- Rejected creation attempts show the configurable `permission.typeDisabled` message and have no side effects (no economy charge, no sign/block change).
+- Changes are picked up by `/shop reload` — no restart needed.
+
 ### New Permissions
 | Permission | Description | Default |
 |---|---|---|
@@ -87,6 +103,8 @@ The Java-driven shop menus have been restyled to a deluxe look, all editable thr
 | Key | File | Description | Default |
 |---|---|---|---|
 | `trustLimit` | `config.yml` | Max players on a trusted list (`0` = unlimited) | `10` |
+| `shopTypes.sell/buy/barter/combo/gamble` | `config.yml` | Set a type to `false` to block **creation** of that type for everyone (ops included); existing shops keep working | all `true` |
+| `permission.typeDisabled` | `chatConfig.yml` | Message shown when a player tries to create a disabled shop type | — |
 | `logging.retentionDays` | `config.yml` | Days of transaction history to keep (`0` = forever) | `90` |
 | `titles.search`, `icons.search.input`, `icons.search.no_results` | `guiConfig.yml` | Anvil search title, input placeholder item, and empty-results icon | — |
 | `icons.menubar.close` | `guiConfig.yml` | Close (✕) button icon (`type:` + `fallback:` + small-caps name) | `_iainternal:icon_cancel` / `BARRIER` |

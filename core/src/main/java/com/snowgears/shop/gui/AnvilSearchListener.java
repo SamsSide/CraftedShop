@@ -13,6 +13,7 @@ import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.inventory.PrepareAnvilEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.view.AnvilView;
 
@@ -67,6 +68,20 @@ public class AnvilSearchListener implements Listener {
     }
 
     /**
+     * Empties the search anvil's slots (result + both inputs). Called on every exit path so the native
+     * anvil never hands the (ghost-tagged) prompt item back to the player. The Shop has no staged item to
+     * refund, so a plain clear is always correct.
+     */
+    private void clearAnvil(Inventory top) {
+        if (top == null)
+            return;
+        int size = top.getSize();
+        for (int slot = 0; slot <= ANVIL_RESULT_SLOT && slot < size; slot++) {
+            top.setItem(slot, null);
+        }
+    }
+
+    /**
      * The anvil result slot is only clickable when it holds an item, so mirror the input icon into it
      * (renamed to whatever the player has typed). No repair cost is applied - this is a text field.
      */
@@ -111,9 +126,12 @@ public class AnvilSearchListener implements Listener {
         //mark consumed but KEEP the session so re-clicks during the close gap stay fully cancelled.
         //Session state is only cleared in onClose (or on quit).
         session.confirmed = true;
+        final Inventory anvilTop = anvilView.getTopInventory();
         plugin.getFoliaLib().getScheduler().runAtEntity(player, task -> {
             if (!player.isOnline())
                 return;
+            //clear the prompt item BEFORE closing so the vanilla close-return has nothing to hand back
+            clearAnvil(anvilTop);
             player.closeInventory();
             plugin.getGuiHandler().openSearchResults(player, keyword, session.returnWindow);
         });
@@ -133,10 +151,16 @@ public class AnvilSearchListener implements Listener {
         if (!(event.getPlayer() instanceof Player player))
             return;
         Session session = anvilSessions.remove(player.getUniqueId());
-        if (session == null || session.confirmed || session.returnWindow == null)
+        if (session == null)
             return;
 
+        //ALWAYS clear the anvil's slots before the vanilla close-return can hand the prompt item back to the
+        //player - on every path (confirm, Esc, cancel), regardless of confirmed/returnWindow state.
+        clearAnvil(event.getInventory());
+
         //closed without confirming a search: return to the window the player came from
+        if (session.confirmed || session.returnWindow == null)
+            return;
         plugin.getFoliaLib().getScheduler().runAtEntity(player, task -> {
             if (player.isOnline())
                 plugin.getGuiHandler().setWindow(player, session.returnWindow);
@@ -170,6 +194,10 @@ public class AnvilSearchListener implements Listener {
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
-        clearSession(event.getPlayer().getUniqueId());
+        Player player = event.getPlayer();
+        //if a search anvil is still open on disconnect, clear it so the prompt item isn't returned/dropped
+        if (anvilSessions.containsKey(player.getUniqueId()))
+            clearAnvil(player.getOpenInventory().getTopInventory());
+        clearSession(player.getUniqueId());
     }
 }

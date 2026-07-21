@@ -14,7 +14,9 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryAction;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 
@@ -121,6 +123,11 @@ public class ShopGUIListener implements Listener {
         if (viewTitle == null || !viewTitle.equals(window.getTitle()))
             return;
 
+        //gate on inventory identity too, not just the (spoofable/duplicable) title string: only route clicks
+        //that actually landed in THIS window's inventory
+        if (!event.getView().getTopInventory().equals(window.getInventory()))
+            return;
+
         //A Shop menu is open. Make it fully read-only.
         int topSize = event.getView().getTopInventory().getSize();
         int rawSlot = event.getRawSlot();
@@ -184,29 +191,29 @@ public class ShopGUIListener implements Listener {
                 ownShopsWindow.setPrevWindow(window);
                 plugin.getGuiHandler().setWindow(player, ownShopsWindow);
                 return;
-            } else if (clicked.getType() == listAllShopsIcon.getType()) {
+            } else if (clicked.isSimilar(listAllShopsIcon)) {
                 playClick(player);
                 ListShopsWindow shopsWindow = new ListShopsWindow(player.getUniqueId());
                 shopsWindow.setPrevWindow(window);
                 plugin.getGuiHandler().setWindow(player, shopsWindow);
                 return;
-            } else if (clicked.getType() == listPlayersIcon.getType()) {
+            } else if (clicked.isSimilar(listPlayersIcon)) {
                 playClick(player);
                 ListPlayersWindow playersWindow = new ListPlayersWindow(player.getUniqueId());
                 playersWindow.setPrevWindow(window);
                 plugin.getGuiHandler().setWindow(player, playersWindow);
                 return;
-            } else if (searchIcon != null && clicked.getType() == searchIcon.getType()) {
+            } else if (searchIcon != null && clicked.isSimilar(searchIcon)) {
                 playClick(player);
                 plugin.getGuiHandler().openAnvilSearch(player, window);
                 return;
-            } else if (clicked.getType() == settingsIcon.getType()) {
+            } else if (clicked.isSimilar(settingsIcon)) {
                 playClick(player);
                 PlayerSettingsWindow settingsWindow = new PlayerSettingsWindow(player.getUniqueId());
                 settingsWindow.setPrevWindow(window);
                 plugin.getGuiHandler().setWindow(player, settingsWindow);
                 return;
-            } else if (clicked.getType() == commandsIcon.getType()) {
+            } else if (clicked.isSimilar(commandsIcon)) {
                 playClick(player);
                 CommandsWindow commandsWindow = new CommandsWindow(player.getUniqueId());
                 commandsWindow.setPrevWindow(window);
@@ -467,5 +474,23 @@ public class ShopGUIListener implements Listener {
             Bukkit.getServer().dispatchCommand(player, command);
             return;
         }
+    }
+
+    /**
+     * Clears the tracked window when its inventory is closed (Esc or programmatic close) so the window map
+     * doesn't leak full inventories and a reconnecting player never reopens a stale cached snapshot.
+     * Identity-matched in {@link ShopGuiHandler#clearWindowIfClosed} so same-tick navigation is untouched.
+     */
+    @EventHandler
+    public void onInvClose(InventoryCloseEvent event) {
+        if (!(event.getPlayer() instanceof Player player))
+            return;
+        plugin.getGuiHandler().clearWindowIfClosed(player, event.getInventory());
+    }
+
+    /** Drop any tracked window on quit so nothing stale survives into the next session. */
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        plugin.getGuiHandler().clearWindow(event.getPlayer().getUniqueId());
     }
 }

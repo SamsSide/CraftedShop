@@ -81,20 +81,22 @@ public class TransactionParty {
         return EconomyUtils.canAcceptFunds(party, this.inventory, paymentAmount);
     }
 
-    // Receive a payment and add it to the players wallet/inventory
-    public void depositFunds(double paymentAmount) {
+    // Receive a payment and add it to the players wallet/inventory.
+    // Returns false (adding nothing) when the payment cannot be fully received, so the caller can roll back.
+    public boolean depositFunds(double paymentAmount) {
         // If we are an admin, then we don't deposit any funds
-        if (this.isAdmin) { return; }
+        if (this.isAdmin) { return true; }
 
         if (this.currencyItem != null) {
-            // We are being paid with an item
+            // We are being paid with an item: verify it all fits before adding so we never leave a partial deposit
             ItemStack payment = this.currencyItem.clone();
             payment.setAmount((int) paymentAmount);
+            if (!InventoryUtils.hasRoom(this.inventory, payment)) { return false; }
             InventoryUtils.addItem(this.inventory, payment);
-        } else {
-            // We are being paid using our normal currency
-            EconomyUtils.addFunds(party, this.inventory, paymentAmount);
+            return true;
         }
+        // We are being paid using our normal currency
+        return EconomyUtils.addFunds(party, this.inventory, paymentAmount);
     }
 
     // Make a payment for a purchase
