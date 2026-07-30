@@ -77,6 +77,11 @@ Controls chat messages for transactions, errors, and shop interactions.
 - `interaction:` - Shop creation/management messages
 - `description:` - Shop information panels
 - `OFFLINE_TRANSACTIONS_NOTIFICATION:` - Summary of offline activity
+    - `itemRow:` - One line per item bought/sold while offline
+    - `outOfStockShop:` - Line for a shop that was traded with while you were offline and can no longer fulfil an order. Used for `SELL`, `BARTER` and `COMBO` shops
+    - `outOfFundsShop:` - Same, but for `BUY` shops, whose stock is `owner funds ÷ price` — a zero there means the owner ran out of currency to buy with, not that a chest is empty. If this key is missing (an old `chatConfig.yml` that has not merged yet), `outOfStockShop` is used instead
+    - `moreOutOfStock:` - Shown after the first three shops; the rest go into its hover text
+    - `summary:` - The whole notification block sent on login
 
 ### signConfig.yml
 

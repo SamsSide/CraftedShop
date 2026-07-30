@@ -46,6 +46,23 @@ public class PriceNegotiatorTest {
     }
 
     @Test
+    public void failedNegotiation_leavesShopsRealOrderInPriceAndAmount() {
+        // No partial sales: a buyer holding 8 can afford 32 of the 64 items, which rounds down to a
+        // whole-order count of 0. Negotiation therefore fails.
+        PriceNegotiator negotiator = new PriceNegotiator(false, 16, 64, false);
+        negotiator.negotiatePurchase(false, 8, 128, -1);
+
+        // The negotiated* pair is the "did negotiation succeed" signal and stays at the sentinel.
+        Assertions.assertEquals(-1, negotiator.getNegotiatedPrice(), 0.001);
+        Assertions.assertEquals(-1, negotiator.getNegotiatedAmountBeingSold());
+
+        // ...but price/amount must hold the shop's real order so callers compare against real numbers
+        // instead of the -1 sentinel (which silently skipped Transaction's buyer-funds check).
+        Assertions.assertEquals(16, negotiator.getPrice(), 0.001);
+        Assertions.assertEquals(64, negotiator.getAmountBeingSold());
+    }
+
+    @Test
     public void normalPurchase() {
         PriceNegotiator negotiator = new PriceNegotiator(false,16,64, false);
 

@@ -200,9 +200,22 @@ public class Transaction {
         // This check comes after the specific checks above, so it handles cases where PriceNegotiator
         // determined the transaction was invalid for other reasons (e.g., partial sales restrictions)
         // Allow (price == 0) for "free" price transactions
+        //
+        // The negotiation could not produce a usable price/amount. Work out who is actually short
+        // rather than always blaming the shop, which produced a bogus "shop is out of stock" message
+        // for a buyer who simply could not afford a full order.
         if (this.price < 0 || this.amountBeingSold <= 0) {
-            // Failed Verification: The negotiation determined the transaction is not possible
-            shop.updateStock(); // Update sign to show out of stock in case we were out of sync
+            if (this.buyer.getAvailableFunds() < this.originalPrice) {
+                if (this.buyer.isPlayer()) { return this.setError(TransactionError.INSUFFICIENT_FUNDS_PLAYER); }
+                shop.updateStock();
+                return this.setError(TransactionError.INSUFFICIENT_FUNDS_SHOP);
+            }
+            if (this.seller.getInventoryQuantity(this.itemBeingSold) < this.originalAmountBeingSold) {
+                if (this.seller.isPlayer()) { return this.setError(TransactionError.INSUFFICIENT_FUNDS_PLAYER); }
+                shop.updateStock();
+                return this.setError(TransactionError.INSUFFICIENT_FUNDS_SHOP);
+            }
+            shop.updateStock();
             return this.setError(TransactionError.INSUFFICIENT_FUNDS_SHOP);
         }
 

@@ -381,6 +381,7 @@ public class LogHandler {
                         }
 
                         offlineTransactions.addTx(loc, ShopType.valueOf(tType), price, purchaser, amount, itemstack, barterItemstack);
+                        offlineTransactions.addTradedShop(shopWorld, shopX, shopY, shopZ);
                     }
                 }
 

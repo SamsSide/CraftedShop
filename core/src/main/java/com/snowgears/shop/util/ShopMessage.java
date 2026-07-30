@@ -707,13 +707,19 @@ public class ShopMessage {
     }
 
     private static TextComponent getShopsOutOfStockPlaceholder(PlaceholderContext context) {
+        // This placeholder only means anything inside the offline summary. With no offline data there
+        // is nothing to report, so never fall back to listing every empty shop the player owns.
+        OfflineTransactions offlineTransactions = context.getOfflineTransactions();
+        if (offlineTransactions == null || context.getPlayer() == null) { return null; }
+
         TextComponent shopsOutOfStock = new TextComponent("");
         List<AbstractShop> playerShops = Shop.getPlugin().getShopHandler().getShops(context.getPlayer().getUniqueId());
         if (playerShops != null && !playerShops.isEmpty()) {
-            // Collect all the out of stock shops
+            // Only report a shop that was actually traded with during the offline window AND can no
+            // longer fulfil another order. A long-empty shop nobody touched is not news on login.
             List<AbstractShop> outOfStock = new ArrayList<>();
             for (AbstractShop shop : playerShops) {
-                if (shop.getStock() == 0) {
+                if (shop.getStock() == 0 && offlineTransactions.tradedWhileOffline(shop.getSignLocation())) {
                     outOfStock.add(shop);
                 }
             }
@@ -730,9 +736,17 @@ public class ShopMessage {
                 shopContext.setPlayer(context.getPlayer());
                 shopContext.setShop(shop);
 
+                // A BUY shop's stock is floor(ownerBalance / price), so stock == 0 means the owner ran
+                // out of money to buy with, not that a chest is empty. Every other type is item-backed
+                // (COMBO's stock == 0 provably means both funds and items are exhausted).
+                String key = (shop.getType() == ShopType.BUY) ? "outOfFundsShop" : "outOfStockShop";
+                String template = getUnformattedMessage("offline", key);
+                // Servers whose chatConfig.yml has not merged the new key yet must not print a blank line.
+                if (template == null || template.isEmpty()) { template = getUnformattedMessage("offline", "outOfStockShop"); }
+
                 // For each item, generate a line based on the template line
                 String addNewLine = (i < (outOfStock.size()) && i <= 3) ? "\n" : "";
-                TextComponent currentRow = format(getUnformattedMessage("offline", "outOfStockShop") + addNewLine, shopContext);
+                TextComponent currentRow = format(template + addNewLine, shopContext);
                 // Limit out of stock shops to 3
                 if (i > 3) {
                     remainingShopsMsgs.add(currentRow.toLegacyText());
@@ -1000,6 +1014,7 @@ public class ShopMessage {
         }
         messageMap.put("offline_itemRow", chatConfig.getString("transaction.OFFLINE_TRANSACTIONS_NOTIFICATION.itemRow"));
         messageMap.put("offline_outOfStockShop", chatConfig.getString("transaction.OFFLINE_TRANSACTIONS_NOTIFICATION.outOfStockShop"));
+        messageMap.put("offline_outOfFundsShop", chatConfig.getString("transaction.OFFLINE_TRANSACTIONS_NOTIFICATION.outOfFundsShop"));
         messageMap.put("offline_moreOutOfStock", chatConfig.getString("transaction.OFFLINE_TRANSACTIONS_NOTIFICATION.moreOutOfStock"));
 
         messageMap.put("trust_trusted", chatConfig.getString("trust.trusted"));

@@ -9,7 +9,9 @@ import org.bukkit.inventory.ItemStack;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class OfflineTransactions {
 
@@ -23,6 +25,10 @@ public class OfflineTransactions {
     private Map<ItemStack, Integer> itemsSold;
 
     private List<String> txStrings = new ArrayList<>();
+
+    // Sign locations of the shops that had at least one logged transaction inside the offline window.
+    // Written from the async database read, read from the main thread when rendering the login summary.
+    private final Set<String> tradedShopKeys = ConcurrentHashMap.newKeySet();
 
     public OfflineTransactions(UUID playerUUID, long lastPlayed){
         this.playerUUID = playerUUID;
@@ -41,6 +47,28 @@ public class OfflineTransactions {
         context.setLocation(location);
         formattedMessage = ShopMessage.format("• " + formattedMessage, context).toLegacyText();
         txStrings.add(formattedMessage);
+    }
+
+    /**
+     * Records that a shop at this sign location had at least one logged transaction inside the
+     * offline window. Called from the async database read.
+     */
+    public void addTradedShop(String worldName, int x, int y, int z) {
+        if (worldName == null || worldName.isEmpty()) return;
+        tradedShopKeys.add(shopKey(worldName, x, y, z));
+    }
+
+    /** True if the shop with this sign location traded during the offline window. */
+    public boolean tradedWhileOffline(Location signLocation) {
+        if (signLocation == null || signLocation.getWorld() == null) return false;
+        return tradedShopKeys.contains(shopKey(signLocation.getWorld().getName(),
+                signLocation.getBlockX(), signLocation.getBlockY(), signLocation.getBlockZ()));
+    }
+
+    // Key by world NAME, never a resolved World object: the logged world may no longer exist, and
+    // Location.equals compares yaw/pitch as well as coordinates.
+    private static String shopKey(String worldName, int x, int y, int z) {
+        return worldName + "_" + x + "_" + y + "_" + z;
     }
 
     public String getTransactionsLore(){

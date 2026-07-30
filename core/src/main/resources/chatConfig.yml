@@ -82,6 +82,7 @@ transaction:
    OFFLINE_TRANSACTIONS_NOTIFICATION:
       itemRow: '&d| &f - &b[[item]] &7(x&e[item amount]&7)'
       outOfStockShop: '&d| &6Out Of Stock Shop: &b[item] &6at &b[location]'
+      outOfFundsShop: '&d| &6Out Of Funds Shop: &b[item] &6at &b[location]'
       moreOutOfStock: '&d| &b[out of stock remaining] &6more Shops Out Of Stock...'
       summary:
          - '&d+---------------------------------------------------+'

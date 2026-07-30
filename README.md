@@ -92,6 +92,15 @@ shopTypes:
 - Rejected creation attempts show the configurable `permission.typeDisabled` message and have no side effects (no economy charge, no sign/block change).
 - Changes are picked up by `/shop reload` — no restart needed.
 
+### Transaction Error Attribution
+- A buyer who simply **cannot afford a full order** is now told *"You do not have sufficient funds to buy from this shop"* instead of the misleading *"This shop is out of stock"*. Previously a failed price negotiation (most commonly with `allowPartialSales: false`) left an invalid price behind, which skipped the buyer-funds check and blamed the shop instead.
+- The shop owner is no longer DM'd a bogus "your shop is out of stock" alert in that case, and the shop's stock is untouched.
+- Genuine out-of-stock / no-space owner alerts now respect the **owner's own** `NOTIFICATION_STOCK` setting. They used to be gated on the *clicking buyer's* setting, so a buyer with notifications off silenced the owner's real alerts (and a buyer with them on forced alerts onto an owner who had turned them off).
+
+### Scoped Offline Sales Notification
+- The login "Shop Sales (while offline)" summary now lists a shop only if it was **traded with during the offline window** *and* can no longer fulfil another order. Previously every empty shop you owned was re-listed on every login that had any sale anywhere.
+- `BUY` shops are worded as **Out Of Funds Shop** rather than *Out Of Stock Shop*, because a buy shop's stock is `owner funds ÷ price` — a zero there means the owner ran out of money to buy with, not that a chest is empty. Configurable via the new `outOfFundsShop` key in `chatConfig.yml`.
+
 ### New Permissions
 | Permission | Description | Default |
 |---|---|---|

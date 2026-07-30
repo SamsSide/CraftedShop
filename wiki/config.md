@@ -286,7 +286,7 @@ When set to `true`:
 When set to `false` (default):
 - Only full transactions at exact price and amount are allowed
 - Shops without enough stock for a complete transaction will show as "out of stock"
-- Players without enough currency for a complete purchase cannot buy anything
+- Players without enough currency for a complete purchase cannot buy anything, and are told they have insufficient funds (not that the shop is out of stock)
 - Shop owners without enough funds can't buy any items from players
 - This creates a more rigid economy where prices are fixed and non-negotiable
 

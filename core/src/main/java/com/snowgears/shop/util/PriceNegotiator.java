@@ -106,7 +106,14 @@ public class PriceNegotiator {
     /**
      * Negotiates a purchase based on the available funds, inventory, and desired amount.
      * This method determines the final price and quantity for the transaction.
-     * 
+     * <p>
+     * Contract: after this method returns, {@link #getPrice()} and {@link #getAmountBeingSold()}
+     * always hold usable values. When negotiation fails, they hold the shop's full original order
+     * ({@code originalPrice} / {@code originalAmountBeingSold}) so that callers evaluate the trade
+     * against real numbers. {@link #getNegotiatedPrice()} / {@link #getNegotiatedAmountBeingSold()}
+     * remain {@code NO_SPECIFIC_AMOUNT} (-1) when negotiation did not succeed — that pair, not the
+     * price/amount pair, is the "did negotiation succeed" signal.
+     *
      * @param allowPartialSales Whether to allow selling partial amounts
      * @param buyerAvailableFunds The amount of money the buyer has available
      * @param sellerInventoryQuantity The number of items the seller has in inventory
@@ -162,6 +169,7 @@ public class PriceNegotiator {
             
             // If no valid price was negotiated, return
             if (itemsBeingBought == 0 || priceBeingPaid <= 0) {
+                failNegotiation();
                 return;
             }
         }
@@ -172,6 +180,7 @@ public class PriceNegotiator {
         
         // Final validation check
         if (itemsBeingBought == 0 || priceBeingPaid <= 0) {
+            failNegotiation();
             return;
         }
         
@@ -250,6 +259,7 @@ public class PriceNegotiator {
                 double calculatedPrice = (double)desiredAmount / originalAmountBeingSold * originalPrice;
                 if (calculatedPrice < MINIMUM_VALID_PRICE) {
                     // Can't complete the purchase, price would be too small
+                    failNegotiation();
                     return true;
                 }
             }
@@ -274,6 +284,7 @@ public class PriceNegotiator {
             // Check for extremely small prices that would be invalid
             if (exactPrice < MINIMUM_VALID_PRICE) {
                 // Price is too small, can't complete purchase
+                failNegotiation();
                 return true;
             }
             
@@ -351,6 +362,15 @@ public class PriceNegotiator {
     private void resetToOriginalValues() {
         this.price = originalPrice;
         this.amountBeingSold = originalAmountBeingSold;
+    }
+
+    /**
+     * A negotiation path failed. Restore the shop's real order price/amount so callers never
+     * see the internal NO_SPECIFIC_AMOUNT sentinel. negotiatedPrice/negotiatedAmountBeingSold
+     * are deliberately left at NO_SPECIFIC_AMOUNT so callers can still detect the failure.
+     */
+    private void failNegotiation() {
+        resetToOriginalValues();
     }
     
     /**

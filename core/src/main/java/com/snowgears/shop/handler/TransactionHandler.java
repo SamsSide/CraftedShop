@@ -132,7 +132,8 @@ public class TransactionHandler {
                     Player owner = shop.getOwner().getPlayer();
                     //the shop owner is online
                     if (owner != null && notifyOwner(shop)) {
-                        ShopGuiHandler.GuiIcon guiIcon = plugin.getGuiHandler().getIconFromOption(player, PlayerSettings.Option.NOTIFICATION_STOCK);
+                        // Gate on the OWNER's own notification setting, not the clicking buyer's.
+                        ShopGuiHandler.GuiIcon guiIcon = plugin.getGuiHandler().getIconFromOption(owner, PlayerSettings.Option.NOTIFICATION_STOCK);
 
                         if (guiIcon != null && guiIcon == ShopGuiHandler.GuiIcon.SETTINGS_NOTIFY_STOCK_ON) {
                             ShopMessage.sendMessage(actionType.toString(), "ownerNoStock", owner, shop);
@@ -149,7 +150,8 @@ public class TransactionHandler {
                     Player owner = shop.getOwner().getPlayer();
                     //the shop owner is online
                     if (owner != null && notifyOwner(shop)) {
-                        ShopGuiHandler.GuiIcon guiIcon = plugin.getGuiHandler().getIconFromOption(player, PlayerSettings.Option.NOTIFICATION_STOCK);
+                        // Gate on the OWNER's own notification setting, not the clicking buyer's.
+                        ShopGuiHandler.GuiIcon guiIcon = plugin.getGuiHandler().getIconFromOption(owner, PlayerSettings.Option.NOTIFICATION_STOCK);
 
                         if (guiIcon != null && guiIcon == ShopGuiHandler.GuiIcon.SETTINGS_NOTIFY_STOCK_ON) {
                             ShopMessage.sendMessage(actionType.toString(), "ownerNoSpace", owner, shop);
