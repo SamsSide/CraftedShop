@@ -44,22 +44,28 @@ public class AnvilSearchListener implements Listener {
         this.plugin = plugin;
     }
 
-    /** Tracks the window to return to when the input is cancelled, plus whether a search was confirmed. */
+    /**
+     * Tracks the window to return to when the input is cancelled, the inventory the session belongs to,
+     * plus whether a search was confirmed.
+     */
     private static final class Session {
         private final ShopGuiWindow returnWindow;
+        /** The anvil's top inventory, or null for a chat prompt (which owns no inventory). */
+        private final Inventory topInventory;
         private boolean confirmed;
 
-        private Session(ShopGuiWindow returnWindow) {
+        private Session(ShopGuiWindow returnWindow, Inventory topInventory) {
             this.returnWindow = returnWindow;
+            this.topInventory = topInventory;
         }
     }
 
-    public void beginSession(Player player, ShopGuiWindow returnWindow) {
-        anvilSessions.put(player.getUniqueId(), new Session(returnWindow));
+    public void beginSession(Player player, ShopGuiWindow returnWindow, Inventory anvilTop) {
+        anvilSessions.put(player.getUniqueId(), new Session(returnWindow, anvilTop));
     }
 
     public void beginChatPrompt(Player player, ShopGuiWindow returnWindow) {
-        chatSessions.put(player.getUniqueId(), new Session(returnWindow));
+        chatSessions.put(player.getUniqueId(), new Session(returnWindow, null));
     }
 
     public void clearSession(UUID uuid) {
@@ -105,6 +111,8 @@ public class AnvilSearchListener implements Listener {
         Session session = anvilSessions.get(player.getUniqueId());
         if (session == null)
             return;
+        if (session.topInventory != null && !session.topInventory.equals(event.getView().getTopInventory()))
+            return; //a different inventory: not our search anvil
 
         //a search anvil is a text field, never real storage - block EVERY click in this view unconditionally,
         //for all slots, before any other logic. This cancellation stays in force until the view actually closes.
@@ -142,17 +150,25 @@ public class AnvilSearchListener implements Listener {
     public void onDrag(InventoryDragEvent event) {
         if (!(event.getWhoClicked() instanceof Player player))
             return;
-        if (anvilSessions.containsKey(player.getUniqueId()))
-            event.setCancelled(true);
+        Session session = anvilSessions.get(player.getUniqueId());
+        if (session == null)
+            return;
+        if (session.topInventory != null && !session.topInventory.equals(event.getView().getTopInventory()))
+            return; //a different inventory: not our search anvil
+        event.setCancelled(true);
     }
 
     @EventHandler
     public void onClose(InventoryCloseEvent event) {
         if (!(event.getPlayer() instanceof Player player))
             return;
-        Session session = anvilSessions.remove(player.getUniqueId());
+        Session session = anvilSessions.get(player.getUniqueId());
         if (session == null)
             return;
+        //only consume the session when the inventory being closed is the one the session belongs to
+        if (session.topInventory != null && !session.topInventory.equals(event.getInventory()))
+            return;
+        anvilSessions.remove(player.getUniqueId(), session);
 
         //ALWAYS clear the anvil's slots before the vanilla close-return can hand the prompt item back to the
         //player - on every path (confirm, Esc, cancel), regardless of confirmed/returnWindow state.

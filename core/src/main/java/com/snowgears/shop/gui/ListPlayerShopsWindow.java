@@ -6,7 +6,6 @@ import com.snowgears.shop.shop.AbstractShop;
 import com.snowgears.shop.util.ComparatorShopItemNameLow;
 import com.snowgears.shop.util.PlayerNameCache;
 
-import org.bukkit.Bukkit;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.Collections;
@@ -33,7 +32,7 @@ public class ListPlayerShopsWindow extends ShopGuiWindow {
             }
         }
 
-        this.page = Bukkit.createInventory(null, INV_SIZE, this.title);
+        this.page = createPage(INV_SIZE, this.title);
         this.playerToList = playerToList;
         initInvContents();
     }

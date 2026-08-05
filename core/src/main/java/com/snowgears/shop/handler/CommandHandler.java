@@ -1,7 +1,7 @@
 package com.snowgears.shop.handler;
 
 import com.snowgears.shop.Shop;
-import com.snowgears.shop.gui.ShopGuiWindow;
+import com.snowgears.shop.gui.HomeWindow;
 import com.snowgears.shop.shop.AbstractShop;
 import com.snowgears.shop.util.CurrencyType;
 import com.snowgears.shop.util.ItemListType;
@@ -54,8 +54,8 @@ public class CommandHandler extends BukkitCommand {
                 Player player = (Player) sender;
 
                 if(plugin.useGUI()) {
-                    ShopGuiWindow window = plugin.getGuiHandler().getWindow(player);
-                    window.open();
+                    //always a fresh Home window through setWindow(): never re-open a live inventory onto itself
+                    plugin.getGuiHandler().setWindow(player, new HomeWindow(player.getUniqueId()));
                 }
                 else {
                     //these are commands all players have access to

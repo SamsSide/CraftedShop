@@ -4,7 +4,6 @@ import com.snowgears.shop.Shop;
 import com.snowgears.shop.handler.ShopGuiHandler;
 import com.snowgears.shop.shop.AbstractShop;
 import com.snowgears.shop.util.ComparatorShopType;
-import org.bukkit.Bukkit;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.Collections;
@@ -20,7 +19,7 @@ public class ListSearchResultsWindow extends ShopGuiWindow {
 
         this.title = Shop.getPlugin().getGuiHandler().getTitle(ShopGuiHandler.GuiTitle.LIST_SEARCH_RESULTS);
 
-        this.page = Bukkit.createInventory(null, INV_SIZE, this.title);
+        this.page = createPage(INV_SIZE, this.title);
         this.keyword = keyword;
         initInvContents();
     }

@@ -17,10 +17,10 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 
-import java.lang.reflect.Method;
 import java.util.UUID;
 
 public class ShopGUIListener implements Listener {
@@ -29,21 +29,6 @@ public class ShopGUIListener implements Listener {
 
     public ShopGUIListener(Shop instance) {
         plugin = instance;
-    }
-
-    /** Reads a view's title reflectively (return-type of getView() varies across API versions). */
-    private String getViewTitle(Object view) {
-        try {
-            Method getTitle = view.getClass().getMethod("getTitle");
-            getTitle.setAccessible(true);
-            return (String) getTitle.invoke(view);
-        } catch (Exception e) {
-            return null;
-        }
-    }
-
-    public String getInventoryViewTitle(InventoryClickEvent event) {
-        return getViewTitle(event.getView());
     }
 
     /** Plays the configured GUI click sound for an accepted interaction. */
@@ -92,16 +77,14 @@ public class ShopGUIListener implements Listener {
      */
     @EventHandler
     public void onInvDrag(InventoryDragEvent event) {
-        if (!(event.getWhoClicked() instanceof Player player))
-            return;
-        ShopGuiWindow window = plugin.getGuiHandler().getWindow(player);
-        if (window == null)
-            return;
-        String title = getViewTitle(event.getView());
-        if (title == null || !title.equals(window.getTitle()))
+        if (!(event.getWhoClicked() instanceof Player))
             return;
 
-        int topSize = event.getView().getTopInventory().getSize();
+        Inventory top = event.getView().getTopInventory();
+        if (!(top.getHolder() instanceof ShopGuiHolder))
+            return;
+
+        int topSize = top.getSize();
         for (int rawSlot : event.getRawSlots()) {
             if (rawSlot < topSize) {
                 event.setCancelled(true);
@@ -115,35 +98,36 @@ public class ShopGUIListener implements Listener {
         if (!(event.getWhoClicked() instanceof Player player))
             return;
 
-        ShopGuiWindow window = plugin.getGuiHandler().getWindow(player);
-        if (window == null)
+        Inventory top = event.getView().getTopInventory();
+        //Menu identity is structural: only a Shop menu carries this holder. Title strings and tracked
+        //object equality are no longer part of the security decision.
+        if (!(top.getHolder() instanceof ShopGuiHolder holder))
             return;
 
-        String viewTitle = getInventoryViewTitle(event);
-        if (viewTitle == null || !viewTitle.equals(window.getTitle()))
-            return;
-
-        //gate on inventory identity too, not just the (spoofable/duplicable) title string: only route clicks
-        //that actually landed in THIS window's inventory
-        if (!event.getView().getTopInventory().equals(window.getInventory()))
-            return;
-
-        //A Shop menu is open. Make it fully read-only.
-        int topSize = event.getView().getTopInventory().getSize();
+        int topSize = top.getSize();
         int rawSlot = event.getRawSlot();
         boolean clickInMenu = rawSlot >= 0 && rawSlot < topSize;
 
         if (!clickInMenu) {
-            //click landed in the player's own inventory: only block actions that move items into/out of the menu
+            //click landed in the player's own inventory: only block actions that move items into the menu
             InventoryAction action = event.getAction();
-            if (action == InventoryAction.MOVE_TO_OTHER_INVENTORY || action == InventoryAction.COLLECT_TO_CURSOR) {
+            if (action == InventoryAction.MOVE_TO_OTHER_INVENTORY || action == InventoryAction.COLLECT_TO_CURSOR)
                 event.setCancelled(true);
-            }
             return;
         }
 
-        //any interaction with the menu inventory itself is cancelled unconditionally (even AIR/filler slots)
+        //FAIL CLOSED. Every click that lands in a Shop menu is cancelled here, before any routing and
+        //regardless of tracking state, window type or which icon was hit. Nothing below this line may
+        //un-cancel the event. This is what makes menu icons unextractable even when state is desynced.
         event.setCancelled(true);
+
+        ShopGuiWindow window = holder.getWindow();
+        if (window == null)
+            return;
+
+        //The holder is the source of truth. If tracking disagrees (stale entry, cleared entry, a
+        //re-open that fired a close event), repair it instead of refusing to route.
+        plugin.getGuiHandler().resyncWindow(player, window);
 
         ItemStack clicked = event.getCurrentItem();
         //filler glass and empty frame slots are completely inert (no action, no sound)

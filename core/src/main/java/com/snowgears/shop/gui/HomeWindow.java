@@ -2,7 +2,6 @@ package com.snowgears.shop.gui;
 
 import com.snowgears.shop.Shop;
 import com.snowgears.shop.handler.ShopGuiHandler;
-import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
@@ -20,7 +19,7 @@ public class HomeWindow extends ShopGuiWindow {
     public HomeWindow(UUID player){
         super(player);
         this.title = Shop.getPlugin().getGuiHandler().getTitle(ShopGuiHandler.GuiTitle.HOME);
-        this.page = Bukkit.createInventory(null, MENU_SIZE, title);
+        this.page = createPage(MENU_SIZE, title);
         initInvContents();
     }
 

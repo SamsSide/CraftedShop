@@ -3,7 +3,6 @@ package com.snowgears.shop.gui;
 import com.snowgears.shop.Shop;
 import com.snowgears.shop.handler.ShopGuiHandler;
 import com.snowgears.shop.util.ItemListType;
-import org.bukkit.Bukkit;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.UUID;
@@ -17,7 +16,7 @@ public class CommandsWindow extends ShopGuiWindow {
     public CommandsWindow(UUID player){
         super(player);
         this.title = Shop.getPlugin().getGuiHandler().getTitle(ShopGuiHandler.GuiTitle.COMMANDS);
-        this.page = Bukkit.createInventory(null, MENU_SIZE, title);
+        this.page = createPage(MENU_SIZE, title);
         initInvContents();
     }
 

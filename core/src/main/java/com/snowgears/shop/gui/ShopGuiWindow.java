@@ -57,6 +57,17 @@ public abstract class ShopGuiWindow {
         bodySlotIndex = 0;
     }
 
+    /**
+     * Creates this window's backing inventory with a {@link ShopGuiHolder} attached, so the click
+     * guard can identify it as a Shop menu regardless of tracking state.
+     */
+    protected Inventory createPage(int size, String inventoryTitle){
+        ShopGuiHolder holder = new ShopGuiHolder(this);
+        Inventory inventory = Bukkit.createInventory(holder, size, inventoryTitle);
+        holder.setInventory(inventory);
+        return inventory;
+    }
+
     /** The inventory slot the back button occupies for this window (browse default: 0). */
     protected int getBackSlot(){
         return SLOT_BACK;

@@ -3,7 +3,6 @@ package com.snowgears.shop.gui;
 import com.snowgears.shop.Shop;
 import com.snowgears.shop.handler.ShopGuiHandler;
 import com.snowgears.shop.util.PlayerSettings;
-import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
@@ -18,7 +17,7 @@ public class PlayerSettingsWindow extends ShopGuiWindow {
     public PlayerSettingsWindow(UUID player){
         super(player);
         this.title = Shop.getPlugin().getGuiHandler().getTitle(ShopGuiHandler.GuiTitle.SETTINGS);
-        this.page = Bukkit.createInventory(null, MENU_SIZE, title);
+        this.page = createPage(MENU_SIZE, title);
         initInvContents();
     }
 

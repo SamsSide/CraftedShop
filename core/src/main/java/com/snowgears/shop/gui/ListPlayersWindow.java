@@ -3,7 +3,6 @@ package com.snowgears.shop.gui;
 import com.snowgears.shop.Shop;
 import com.snowgears.shop.handler.ShopGuiHandler;
 import com.snowgears.shop.util.ComparatorItemstackName;
-import org.bukkit.Bukkit;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.ArrayList;
@@ -14,7 +13,7 @@ public class ListPlayersWindow extends ShopGuiWindow {
     public ListPlayersWindow(UUID player){
         super(player);
         this.title = Shop.getPlugin().getGuiHandler().getTitle(ShopGuiHandler.GuiTitle.LIST_PLAYERS);
-        this.page = Bukkit.createInventory(null, INV_SIZE, title);
+        this.page = createPage(INV_SIZE, title);
         initInvContents();
     }
 

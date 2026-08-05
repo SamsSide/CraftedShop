@@ -5,7 +5,6 @@ import com.snowgears.shop.handler.ShopGuiHandler;
 import com.snowgears.shop.shop.AbstractShop;
 import com.snowgears.shop.shop.ShopType;
 import com.snowgears.shop.util.*;
-import org.bukkit.Bukkit;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.ArrayList;
@@ -22,7 +21,7 @@ public class ListShopsWindow extends ShopGuiWindow {
         super(player);
         //TODO save a list of all shops to a collection when opening this window for you to modify with filters
         this.title = Shop.getPlugin().getGuiHandler().getTitle(ShopGuiHandler.GuiTitle.LIST_SHOPS);
-        this.page = Bukkit.createInventory(null, INV_SIZE, this.title);
+        this.page = createPage(INV_SIZE, this.title);
         allShops = Shop.getPlugin().getShopHandler().getAllShops();
         initInvContents();
     }

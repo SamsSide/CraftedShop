@@ -27,6 +27,7 @@ import org.bukkit.persistence.PersistentDataType;
 import java.io.File;
 import java.io.IOException;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 public class ShopGuiHandler {
@@ -50,8 +51,14 @@ public class ShopGuiHandler {
     }
 
     public Shop plugin;
-    private HashMap<UUID, ShopGuiWindow> playerGuiWindows = new HashMap<>();
-    private HashMap<UUID, PlayerSettings> playerSettings = new HashMap<>();
+    private final Map<UUID, ShopGuiWindow> playerGuiWindows = new ConcurrentHashMap<>();
+    private final Map<UUID, PlayerSettings> playerSettings = new ConcurrentHashMap<>();
+
+    /** Last GUI-open timestamp per player, used to debounce rapid re-opens. */
+    private final Map<UUID, Long> lastGuiOpen = new ConcurrentHashMap<>();
+
+    /** Minimum gap between opening a Shop menu on top of one that is already open. */
+    private static final long OPEN_DEBOUNCE_MS = 250L;
 
     private HashMap<GuiIcon, ItemStack> guiIcons = new HashMap<>();
     private HashMap<GuiTitle, String> guiWindowTitles = new HashMap<>();
@@ -62,19 +69,64 @@ public class ShopGuiHandler {
         plugin = instance;
     }
 
+    /**
+     * The window currently tracked for this player, or null when none is tracked.
+     *
+     * <p>This is a pure lookup: it never creates a window and never mutates the map. Fabricating a
+     * window here previously produced a phantom entry that made click routing fail open.</p>
+     */
     public ShopGuiWindow getWindow(Player player){
-        if(playerGuiWindows.get(player.getUniqueId()) != null){
-            return playerGuiWindows.get(player.getUniqueId());
-        }
-        HomeWindow window = new HomeWindow(player.getUniqueId());
-        playerGuiWindows.put(player.getUniqueId(), window);
-        return window;
+        if(player == null)
+            return null;
+        return playerGuiWindows.get(player.getUniqueId());
     }
 
-    public void setWindow(Player player, ShopGuiWindow window){
-        playerGuiWindows.put(player.getUniqueId(), window);
+    /**
+     * Tracks and opens a window for the player.
+     *
+     * @return true when the window was actually opened; false when the open was debounced or the
+     *         player could not be shown the inventory. On false, tracking is left untouched.
+     */
+    public boolean setWindow(Player player, ShopGuiWindow window){
+        if(player == null || window == null)
+            return false;
 
-        window.open();
+        UUID uuid = player.getUniqueId();
+        long now = System.currentTimeMillis();
+        Long previousOpen = lastGuiOpen.get(uuid);
+
+        //Debounce only re-opens that land on top of a menu that is ALREADY on screen: that is the
+        //command-spam path. A first open, or a return from the anvil search, is never throttled.
+        if(previousOpen != null && (now - previousOpen) < OPEN_DEBOUNCE_MS && hasShopMenuOpen(player))
+            return false;
+
+        lastGuiOpen.put(uuid, now);
+        playerGuiWindows.put(uuid, window);
+
+        if(!window.open()){
+            //never leave an unopened window tracked
+            playerGuiWindows.remove(uuid, window);
+            return false;
+        }
+        return true;
+    }
+
+    /** True when the player currently has a Shop GUI menu open. */
+    public boolean hasShopMenuOpen(Player player){
+        if(player == null)
+            return false;
+        return player.getOpenInventory().getTopInventory().getHolder() instanceof ShopGuiHolder;
+    }
+
+    /**
+     * Re-points this player's tracking at the window that actually owns the inventory they have open.
+     * Called by the click guard whenever the holder and the tracked entry disagree, so a desync
+     * repairs itself instead of leaving the menu unroutable.
+     */
+    public void resyncWindow(Player player, ShopGuiWindow window){
+        if(player == null || window == null)
+            return;
+        playerGuiWindows.put(player.getUniqueId(), window);
     }
 
     public void closeWindow(Player player){
@@ -92,16 +144,21 @@ public class ShopGuiHandler {
      * the map leak and stale reconnect data.
      */
     public void clearWindowIfClosed(Player player, Inventory closedInventory){
+        if(player == null || closedInventory == null)
+            return;
+        if(!(closedInventory.getHolder() instanceof ShopGuiHolder))
+            return;
         ShopGuiWindow tracked = playerGuiWindows.get(player.getUniqueId());
         if(tracked == null)
             return;
-        if(closedInventory != null && closedInventory.equals(tracked.getInventory()))
+        if(closedInventory.equals(tracked.getInventory()))
             playerGuiWindows.remove(player.getUniqueId());
     }
 
     /** Unconditionally drops the player's tracked window (used on quit so nothing stale survives a reconnect). */
     public void clearWindow(UUID playerUUID){
         playerGuiWindows.remove(playerUUID);
+        lastGuiOpen.remove(playerUUID);
     }
 
     public void reloadPlayerHeadIcon(AbstractShop shop){
@@ -295,7 +352,8 @@ public class ShopGuiHandler {
                         .title(LegacyComponentSerializer.legacySection().deserialize(titleText))
                         .build(player);
                 view.getTopInventory().setItem(0, finalInputIcon);
-                plugin.getAnvilSearchListener().beginSession(player, returnWindow);
+                //bind the session to the anvil's own inventory so it can never cancel clicks elsewhere
+                plugin.getAnvilSearchListener().beginSession(player, returnWindow, view.getTopInventory());
                 player.openInventory(view);
             } catch (Error | Exception e) {
                 //native anvil unavailable (unexpected server implementation) - fall back to a chat prompt
