@@ -62,6 +62,7 @@ public class Shop extends JavaPlugin {
     private PlotSquaredHookListener plotSquaredHookListener;
     private BoltTrustListener boltTrustListener;
     private BlockProtTrustListener blockProtTrustListener;
+    private WorldGuardTrustListener worldGuardTrustListener;
 
     private boolean worldGuardIntegrationEnabled;
     private boolean lwcIntegrationEnabled;
@@ -653,6 +654,18 @@ public class Shop extends JavaPlugin {
             }
         }
 
+        // /shop trust inside WorldGuard regions (e.g. AdvancedRegionMarket shop plots): let trusted players open
+        // the owner's shop chests where the owner could, without making them region members.
+        if (worldGuardExists) {
+            try {
+                worldGuardTrustListener = new WorldGuardTrustListener(this, WorldGuardHook::ownerCanOpen);
+                getServer().getPluginManager().registerEvents(worldGuardTrustListener, this);
+                this.getLogger().notice("WorldGuard detected, players trusted with /shop trust can open the owner's shop chests in regions the owner can use");
+            } catch (Exception | NoClassDefFoundError e) {
+                this.getLogger().warning("WorldGuard detected but could not enable /shop trust region access: " + e);
+            }
+        }
+
         int bstatsPluginId = 25211;
         metrics = new Metrics(plugin, bstatsPluginId);
         metrics.addCustomChart(new SingleLineChart("transactions", () -> logHandler.getRecentTransactionCount()));
@@ -878,6 +891,10 @@ public class Shop extends JavaPlugin {
         }
         if(blockProtTrustListener != null){
             HandlerList.unregisterAll(blockProtTrustListener);
+        }
+        if(worldGuardTrustListener != null){
+            HandlerList.unregisterAll(worldGuardTrustListener);
+            worldGuardTrustListener = null;
         }
 
         plugin.getShopHandler().removeAllDisplays(null);
