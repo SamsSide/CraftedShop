@@ -17,6 +17,7 @@ import com.sk89q.worldguard.bukkit.WorldGuardPlugin;
 import com.sk89q.worldguard.protection.ApplicableRegionSet;
 import com.sk89q.worldguard.protection.flags.BooleanFlag;
 import com.sk89q.worldguard.protection.flags.Flag;
+import com.sk89q.worldguard.protection.flags.Flags;
 import com.sk89q.worldguard.protection.flags.StateFlag;
 import com.sk89q.worldguard.protection.flags.registry.FlagConflictException;
 import com.sk89q.worldguard.protection.managers.RegionManager;
@@ -25,6 +26,7 @@ import com.sk89q.worldguard.protection.flags.registry.FlagRegistry;
 
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class WorldGuardHook {
@@ -167,6 +169,12 @@ public class WorldGuardHook {
             return checkFlags(query, localPlayer, loc, config.useShopFlags);
         }
 
+        public static boolean ownerCanOpen(UUID ownerUUID, Location loc) {
+            LocalPlayer owner = WorldGuardPlugin.inst().wrapOfflinePlayer(Bukkit.getOfflinePlayer(ownerUUID));
+            RegionQuery query = WorldGuard.getInstance().getPlatform().getRegionContainer().createQuery();
+            return query.testBuild(BukkitAdapter.adapt(loc), owner, Flags.CHEST_ACCESS);
+        }
+
         private static boolean checkAllowShopFlag(RegionQuery query, LocalPlayer player, Location loc) {
             com.sk89q.worldedit.util.Location wgLoc = BukkitAdapter.adapt(loc);
             
@@ -279,6 +287,24 @@ public class WorldGuardHook {
         } catch (NoClassDefFoundError ignore) {
         }
         return true;
+    }
+
+    /**
+     * Whether a shop owner (online or not) could open a container at this location under WorldGuard's
+     * region rules: a member or owner of the region, or a region where chest access is allowed. Used so
+     * that /shop trust never reaches further than the owner's own access.
+     */
+    public static boolean ownerCanOpen(UUID ownerUUID, Location location) {
+        if (ownerUUID == null || location == null || location.getWorld() == null) {
+            return false;
+        }
+        try {
+            Plugin wgPlugin = getPlugin();
+            if (wgPlugin == null || !wgPlugin.isEnabled()) return false;
+            return Internal.ownerCanOpen(ownerUUID, location);
+        } catch (NoClassDefFoundError ignore) {
+        }
+        return false;
     }
 
     public static boolean isRegionOwner(Player player, Location location) {
