@@ -892,6 +892,10 @@ public class Shop extends JavaPlugin {
         if(blockProtTrustListener != null){
             HandlerList.unregisterAll(blockProtTrustListener);
         }
+        if(worldGuardTrustListener != null){
+            HandlerList.unregisterAll(worldGuardTrustListener);
+            worldGuardTrustListener = null;
+        }
 
         plugin.getShopHandler().removeAllDisplays(null);
 

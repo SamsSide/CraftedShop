@@ -298,6 +298,10 @@ public class WorldGuardHook {
         if (ownerUUID == null || location == null || location.getWorld() == null) {
             return false;
         }
+        Shop plugin = Shop.getPlugin();
+        if (plugin == null || !plugin.isWorldGuardIntegrationEnabled() || !plugin.worldGuardExists()) {
+            return false;
+        }
         try {
             Plugin wgPlugin = getPlugin();
             if (wgPlugin == null || !wgPlugin.isEnabled()) return false;

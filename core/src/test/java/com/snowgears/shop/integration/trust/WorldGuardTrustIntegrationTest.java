@@ -7,6 +7,12 @@ import com.snowgears.shop.hook.WorldGuardTrustListener;
 import com.snowgears.shop.shop.AbstractShop;
 import com.snowgears.shop.testsupport.BaseMockBukkitTest;
 import com.snowgears.shop.testsupport.ShopCreationFlowTestUtil;
+import com.snowgears.shop.testsupport.ShopSpyTestUtil;
+import org.bukkit.block.Chest;
+import org.bukkit.event.inventory.InventoryOpenEvent;
+import org.bukkit.inventory.InventoryView;
+import org.mockito.Mockito;
+import java.util.List;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
@@ -101,8 +107,10 @@ public class WorldGuardTrustIntegrationTest extends BaseMockBukkitTest {
     }
 
     @Test
-    void owner_isLeftToWorldGuard() {
+    void owner_isLeftToWorldGuard_evenIfOnTheirOwnTrustList() {
         Fixture f = shopWithFriend(26, true);
+        // Without the owner check this would pass through isTrustedBy: prove the owner path is refused.
+        getPlugin().getGuiHandler().getPlayerSettings(f.owner().getUniqueId()).addTrusted(f.owner().getUniqueId());
         assertNotEquals(Event.Result.ALLOW, fire(f.owner(), f.chest(), Action.RIGHT_CLICK_BLOCK, (o, l) -> true));
     }
 
@@ -120,5 +128,63 @@ public class WorldGuardTrustIntegrationTest extends BaseMockBukkitTest {
         assertNotEquals(Event.Result.ALLOW, fire(f.friend(), f.chest(), Action.RIGHT_CLICK_BLOCK, (o, l) -> {
             throw new IllegalStateException("boom");
         }));
+    }
+
+    @Test
+    void trustedFriend_inventoryOpenPath_isPreAllowed() {
+        Fixture f = shopWithFriend(38, true);
+        WorldGuardTrustListener listener = new WorldGuardTrustListener(getPlugin(), (o, l) -> true);
+        getServer().getPluginManager().registerEvents(listener, getPlugin());
+        try {
+            InventoryView view = f.friend().openInventory(((Chest) f.chest().getState()).getInventory());
+            UseBlockEvent use = new UseBlockEvent(new InventoryOpenEvent(view), Cause.create(f.friend()), f.chest());
+            getServer().getPluginManager().callEvent(use);
+            assertEquals(Event.Result.ALLOW, use.getResult());
+        } finally {
+            HandlerList.unregisterAll(listener);
+        }
+    }
+
+    @Test
+    void adminShop_isLeftToWorldGuard() {
+        Fixture f = shopWithFriend(42, true);
+        AbstractShop spy = ShopSpyTestUtil.spyAndReplace(getPlugin(), f.shop());
+        Mockito.doReturn(true).when(spy).isAdmin();
+        assertNotEquals(Event.Result.ALLOW, fire(f.friend(), f.chest(), Action.RIGHT_CLICK_BLOCK, (o, l) -> true));
+    }
+
+    @Test
+    void eventWithOneNonShopBlock_isLeftToWorldGuard() {
+        Fixture f = shopWithFriend(46, true);
+        Block plain = f.chest().getWorld().getBlockAt(60, 65, 60);
+        plain.setType(Material.CHEST);
+        WorldGuardTrustListener listener = new WorldGuardTrustListener(getPlugin(), (o, l) -> true);
+        getServer().getPluginManager().registerEvents(listener, getPlugin());
+        try {
+            PlayerInteractEvent click = new PlayerInteractEvent(f.friend(), Action.RIGHT_CLICK_BLOCK,
+                    f.friend().getInventory().getItemInMainHand(), f.chest(), BlockFace.NORTH, EquipmentSlot.HAND);
+            UseBlockEvent use = new UseBlockEvent(click, Cause.create(f.friend()), f.chest().getWorld(),
+                    List.of(f.chest(), plain), Material.CHEST);
+            getServer().getPluginManager().callEvent(use);
+            assertNotEquals(Event.Result.ALLOW, use.getResult());
+        } finally {
+            HandlerList.unregisterAll(listener);
+        }
+    }
+
+    @Test
+    void nonPlayerCause_isLeftToWorldGuard() {
+        Fixture f = shopWithFriend(50, true);
+        WorldGuardTrustListener listener = new WorldGuardTrustListener(getPlugin(), (o, l) -> true);
+        getServer().getPluginManager().registerEvents(listener, getPlugin());
+        try {
+            PlayerInteractEvent click = new PlayerInteractEvent(f.friend(), Action.RIGHT_CLICK_BLOCK,
+                    f.friend().getInventory().getItemInMainHand(), f.chest(), BlockFace.NORTH, EquipmentSlot.HAND);
+            UseBlockEvent use = new UseBlockEvent(click, Cause.create(f.chest()), f.chest());
+            getServer().getPluginManager().callEvent(use);
+            assertNotEquals(Event.Result.ALLOW, use.getResult());
+        } finally {
+            HandlerList.unregisterAll(listener);
+        }
     }
 }
